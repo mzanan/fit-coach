@@ -92,6 +92,13 @@
       "when": 1794386508853,
       "tag": "0012_add-memory-files",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794815584036,
+      "tag": "0013_add-coach-tool-parts",
+      "breakpoints": true
     }
   ]
 }

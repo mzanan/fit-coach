@@ -16,6 +16,8 @@ import { learnedFacts, memoryReceipts, writeReceipts, type MemoryWrite } from "@
 import { leadWith } from "@/lib/ai/coachReplyText";
 import { withCoachLedger } from "@/lib/ai/coachLedger";
 import { buildCoachTools, previewApproval } from "@/lib/ai/coachTools";
+import { HISTORY_RESULT_TOOLS, turnToolParts } from "@/lib/ai/historyParts";
+import { withToolRules } from "@/lib/ai/toolRules";
 import {
   approvalResponseMessage,
   chatToolsStream,
@@ -210,12 +212,8 @@ export async function resolvePendingWrite(
         instructions: setup.instructions,
         messages: [...setup.messages, ...answered],
         tools: withCoachLedger(
-          buildCoachTools(
-            userId,
-            profile,
-            day,
-            allowWrite,
-            {
+          withToolRules(
+            buildCoachTools(userId, profile, day, allowWrite, {
               logMealOverride:
                 chosen && mealPreview
                   ? {
@@ -228,7 +226,7 @@ export async function resolvePendingWrite(
                 memoryWrites.push(write);
                 learned.push(...learnedFacts([write]));
               },
-            },
+            }),
           ),
           userId,
         ),
@@ -335,6 +333,7 @@ export async function resolvePendingWrite(
       generated: Boolean(text),
       daySummary,
       learned,
+      toolParts: turnToolParts([...answered, ...messages], HISTORY_RESULT_TOOLS),
     });
     after(() =>
       logExchange(userId, ref, exchange.assistantId, setup.instructions, usage, toolLog),

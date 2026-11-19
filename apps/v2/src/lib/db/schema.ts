@@ -438,6 +438,7 @@ export const coach_messages = pgTable(
     status: text("status").notNull().default("done"),
     day_summary: text("day_summary"),
     learned: text("learned"),
+    tool_parts: text("tool_parts"),
     created_at: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
   },
   (t) => [index("coach_messages_user_idx").on(t.user_id, t.created_at)],

@@ -23,11 +23,11 @@ export const memoryCommandInput = z.object({
     .length(2)
     .optional()
     .describe("view of a file only: [first_line, last_line], 1-based; -1 as last_line means the end"),
-  file_text: z.string().optional().describe("create: the whole content of the new file"),
+  file_text: z.string().optional().describe("create: the whole content of the new file, written in English whatever language the user writes in"),
   old_str: z.string().optional().describe("str_replace: text that appears exactly once in the file"),
-  new_str: z.string().optional().describe("str_replace: replacement text; empty removes old_str"),
+  new_str: z.string().optional().describe("str_replace: replacement text, in English; empty removes old_str"),
   insert_line: z.number().int().min(0).optional().describe("insert: line number to insert after; 0 is the top"),
-  insert_text: z.string().optional().describe("insert: text to insert"),
+  insert_text: z.string().optional().describe("insert: text to insert, in English"),
   old_path: memoryPath.optional().describe("rename: current path"),
   new_path: memoryPath.optional().describe("rename: new path; it must not exist"),
 });

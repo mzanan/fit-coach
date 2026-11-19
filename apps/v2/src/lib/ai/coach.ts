@@ -21,6 +21,12 @@ import { bufferedOnEvent, watchForStop } from "@/lib/ai/coachStreamControl";
 import { learnedFacts, memoryReceipts, writeReceipts, type MemoryWrite } from "@/lib/ai/coachReceipts";
 import { offCatalogWarning } from "@/lib/ai/coachSuggestionGate";
 import { withCoachLedger } from "@/lib/ai/coachLedger";
+import {
+  HISTORY_RESULT_TOOLS,
+  replayAssistant,
+  turnToolParts,
+} from "@/lib/ai/historyParts";
+import { withToolRules } from "@/lib/ai/toolRules";
 import { buildCoachTools, previewApproval } from "@/lib/ai/coachTools";
 import {
   COACH_FRAME,
@@ -95,6 +101,7 @@ export type CoachResult =
       stopped?: boolean;
       truncated?: boolean;
       learned?: string[];
+      toolParts?: ModelMessage[];
     }
   | {
       status: "pending";
@@ -235,10 +242,11 @@ export async function toolSetup(
       REPLY_STYLE,
     ].join("\n\n"),
     messages: [
-      ...history.map((message) => ({
-        role: message.role,
-        content: message.content,
-      })),
+      ...history.flatMap((message): ModelMessage[] =>
+        message.role === "assistant"
+          ? replayAssistant(message.content, message.toolParts)
+          : [{ role: "user", content: message.content }],
+      ),
       { role: "user" as const, content: askOf(question) },
     ] as ModelMessage[],
   };
@@ -275,9 +283,11 @@ async function toolReply(
       instructions: setup.instructions,
       messages: setup.messages,
       tools: withCoachLedger(
-        buildCoachTools(userId, profile, setup.today, allowWrite, {
-          onMemoryWrite: (write) => memoryWrites.push(write),
-        }),
+        withToolRules(
+          buildCoachTools(userId, profile, setup.today, allowWrite, {
+            onMemoryWrite: (write) => memoryWrites.push(write),
+          }),
+        ),
         userId,
       ),
       approvalFor: CARD_WRITE_TOOLS,
@@ -385,6 +395,7 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        toolParts: turnToolParts(messages, HISTORY_RESULT_TOOLS),
       };
     }
 
@@ -637,6 +648,7 @@ export async function coachReply(
     force: true,
     learned: result.learned,
     daySummary: result.daySummary,
+    toolParts: result.toolParts,
   });
   if (!finalized) {
     await updateExchangeContent(exchange, result.text);
