@@ -7,3 +7,5 @@ export const MCP_SCOPES = ["openid", "profile", "email", "offline_access", "fitc
 export const MCP_REQUIRED_SCOPES = ["fitcoach"] as const;
 
 export const MCP_CHALLENGE_SCOPES = ["fitcoach", "offline_access"] as const;
+
+export const MCP_CAPABILITIES = { tools: { listChanged: false } };
