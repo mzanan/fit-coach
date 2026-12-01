@@ -164,11 +164,13 @@ export async function resolvePendingWrite(
     }
     const history = await getConversation(userId);
     const setup = await toolSetup(
+      ref,
       userId,
       profile,
       history,
       allowWrite,
       question,
+      signal,
     );
 
     const answered = [

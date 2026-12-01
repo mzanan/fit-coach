@@ -9,7 +9,7 @@ import { toolsRouting } from "@/lib/ai/capabilities";
 import { buildContext, buildReminderLines } from "@/lib/ai/coachContext";
 import {
   aiErrorReply,
-  askOf,
+  latestTurn,
   deterministicReply,
   leadWith,
   NO_TOOLS_NOTICE,
@@ -27,6 +27,7 @@ import {
   turnToolParts,
   withFinalAnswer,
 } from "@/lib/ai/historyParts";
+import { detectReplyLanguage } from "@/lib/ai/replyLanguage";
 import { withToolRules } from "@/lib/ai/toolRules";
 import { buildCoachTools, previewApproval } from "@/lib/ai/coachTools";
 import {
@@ -221,14 +222,19 @@ export async function daySummaryAfterWrite(
 }
 
 export async function toolSetup(
+  ref: ModelRef,
   userId: string,
   profile: Profile,
   history: CoachMessage[],
   allowWrite: boolean,
   question?: string,
+  signal?: AbortSignal,
 ) {
   const today = todayLogicalDay(dayConfig(profile));
-  const parts = await memoryFactsAndRules(userId, profile, today);
+  const [parts, replyLanguage] = await Promise.all([
+    memoryFactsAndRules(userId, profile, today),
+    detectReplyLanguage(ref, question, history, signal),
+  ]);
   return {
     today,
     instructions: [
@@ -249,7 +255,7 @@ export async function toolSetup(
           ? replayAssistant(message.content, message.toolParts)
           : [{ role: "user", content: message.content }],
       ),
-      { role: "user" as const, content: askOf(question) },
+      { role: "user" as const, content: latestTurn(question, replyLanguage, profile.chat_language) },
     ] as ModelMessage[],
   };
 }
@@ -268,7 +274,7 @@ async function toolReply(
 ): Promise<CoachResult> {
   const allowWrite = await canWriteMeals(ref);
   const memoryWrites: MemoryWrite[] = [];
-  const setup = await toolSetup(userId, profile, history, allowWrite, question);
+  const setup = await toolSetup(ref, userId, profile, history, allowWrite, question, signal);
 
   try {
     const {
@@ -443,12 +449,16 @@ async function contextReply(
   question?: string,
   signal?: AbortSignal,
 ): Promise<CoachResult> {
-  const ctx = await buildContext(userId, profile, false);
+  const [ctx, replyLanguage] = await Promise.all([
+    buildContext(userId, profile, false),
+    detectReplyLanguage(ref, question, history, signal),
+  ]);
   const parts = await memoryFactsAndRules(userId, profile, ctx.today);
 
+  const turn = latestTurn(question, replyLanguage, profile.chat_language);
   const userMsg = [
     ...ctx.lines,
-    question?.trim() ? `User question: ${question.trim()}` : askOf(question),
+    question?.trim() ? `User question: ${turn}` : turn,
   ].join("\n");
 
   const instructions = [
