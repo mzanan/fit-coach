@@ -1,4 +1,5 @@
 import { UPDATE_MEAL_TOOL } from "@/lib/constants";
+import { contentParts } from "@/lib/ai/messageParts";
 
 export type GateDecision = "approve" | "escalate" | "deny";
 
@@ -141,16 +142,10 @@ export function latestUserText(messages: readonly GateMessage[]): string {
   return "";
 }
 
-function partsOf(message: GateMessage): Record<string, unknown>[] {
-  return Array.isArray(message.content)
-    ? message.content.filter((part): part is Record<string, unknown> => Boolean(part) && typeof part === "object")
-    : [];
-}
-
 export function humanApproved(messages: readonly GateMessage[], toolCallId: string): boolean {
   const requested = new Set<string>();
   for (const message of messages) {
-    for (const part of partsOf(message)) {
+    for (const part of contentParts(message)) {
       if (
         part.type === "tool-approval-request" &&
         part.toolCallId === toolCallId &&
@@ -163,7 +158,7 @@ export function humanApproved(messages: readonly GateMessage[], toolCallId: stri
   }
   if (!requested.size) return false;
   return messages.some((message) =>
-    partsOf(message).some(
+    contentParts(message).some(
       (part) =>
         part.type === "tool-approval-response" &&
         part.approved === true &&

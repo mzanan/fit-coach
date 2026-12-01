@@ -1,8 +1,10 @@
 import "server-only";
 
+import type { ModelMessage } from "ai";
 import { and, count, desc, eq, gte, inArray, lt } from "drizzle-orm";
 
 import type { DaySummary } from "@/lib/ai/coach";
+import { parseToolParts, serializeToolParts } from "@/lib/ai/historyParts";
 import { parseLearned, serializeLearned } from "@/lib/coachLearned";
 import { COACH_HISTORY_MESSAGE_LIMIT } from "@/lib/constants";
 import { db, schema } from "@/lib/db";
@@ -23,6 +25,7 @@ export interface CoachMessage {
   created_at: Date;
   daySummary?: DaySummary;
   learned?: string[];
+  toolParts?: ModelMessage[];
 }
 
 export interface ExchangeRef {
@@ -75,6 +78,7 @@ export async function getConversation(
       generated: row.generated,
       status: toStatus(row.status),
       created_at: row.created_at,
+      toolParts: parseToolParts(row.tool_parts),
     }))
     .reverse();
 }
@@ -199,12 +203,13 @@ export interface FinishOptions {
   daySummary?: DaySummary;
   force?: boolean;
   learned?: string[];
+  toolParts?: ModelMessage[];
 }
 
 export async function finishExchange(
   ref: ExchangeRef,
   answer: string,
-  { generated, daySummary, force = false, learned }: FinishOptions,
+  { generated, daySummary, force = false, learned, toolParts }: FinishOptions,
 ): Promise<boolean> {
   let finalized = false;
   await db.transaction(async (tx) => {
@@ -227,6 +232,7 @@ export async function finishExchange(
         content: answer,
         day_summary: daySummary ? JSON.stringify(daySummary) : null,
         ...(learned?.length ? { learned: serializeLearned(learned) } : {}),
+        tool_parts: serializeToolParts(toolParts),
       })
       .where(
         and(
@@ -242,12 +248,14 @@ export async function updateExchangeContent(
   ref: ExchangeRef,
   content: string,
   learned?: string[],
+  toolParts?: ModelMessage[],
 ): Promise<void> {
   await db
     .update(coach_messages)
     .set({
       content,
       ...(learned?.length ? { learned: serializeLearned(learned) } : {}),
+      ...(toolParts ? { tool_parts: serializeToolParts(toolParts) } : {}),
     })
     .where(
       and(

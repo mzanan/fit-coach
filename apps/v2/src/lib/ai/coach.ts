@@ -21,6 +21,13 @@ import { bufferedOnEvent, watchForStop } from "@/lib/ai/coachStreamControl";
 import { learnedFacts, memoryReceipts, writeReceipts, type MemoryWrite } from "@/lib/ai/coachReceipts";
 import { offCatalogWarning } from "@/lib/ai/coachSuggestionGate";
 import { withCoachLedger } from "@/lib/ai/coachLedger";
+import {
+  HISTORY_RESULT_TOOLS,
+  replayAssistant,
+  turnToolParts,
+  withFinalAnswer,
+} from "@/lib/ai/historyParts";
+import { withToolRules } from "@/lib/ai/toolRules";
 import { buildCoachTools, previewApproval } from "@/lib/ai/coachTools";
 import {
   COACH_FRAME,
@@ -95,6 +102,7 @@ export type CoachResult =
       stopped?: boolean;
       truncated?: boolean;
       learned?: string[];
+      toolParts?: ModelMessage[];
     }
   | {
       status: "pending";
@@ -235,10 +243,11 @@ export async function toolSetup(
       REPLY_STYLE,
     ].join("\n\n"),
     messages: [
-      ...history.map((message) => ({
-        role: message.role,
-        content: message.content,
-      })),
+      ...history.flatMap((message): ModelMessage[] =>
+        message.role === "assistant"
+          ? replayAssistant(message.content, message.toolParts)
+          : [{ role: "user", content: message.content }],
+      ),
       { role: "user" as const, content: askOf(question) },
     ] as ModelMessage[],
   };
@@ -275,9 +284,11 @@ async function toolReply(
       instructions: setup.instructions,
       messages: setup.messages,
       tools: withCoachLedger(
-        buildCoachTools(userId, profile, setup.today, allowWrite, {
-          onMemoryWrite: (write) => memoryWrites.push(write),
-        }),
+        withToolRules(
+          buildCoachTools(userId, profile, setup.today, allowWrite, {
+            onMemoryWrite: (write) => memoryWrites.push(write),
+          }),
+        ),
         userId,
       ),
       approvalFor: CARD_WRITE_TOOLS,
@@ -357,8 +368,8 @@ async function toolReply(
           }),
         );
       }
-      const answer = leadWith(
-        [receipts, notice].filter(Boolean).join("\n\n"),
+      const replayed = leadWith(
+        notice,
         text +
           (await offCatalogWarning(
             ref,
@@ -367,6 +378,7 @@ async function toolReply(
             toolLog.some((entry) => entry.startsWith(`${CATALOG_SEARCH_TOOL}(`)),
           )),
       );
+      const answer = leadWith(receipts, replayed);
       after(() =>
         logExchange(
           userId,
@@ -385,6 +397,10 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        toolParts: withFinalAnswer(
+          turnToolParts(messages, HISTORY_RESULT_TOOLS),
+          replayed,
+        ),
       };
     }
 
@@ -397,6 +413,10 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        toolParts: withFinalAnswer(
+          turnToolParts(messages, HISTORY_RESULT_TOOLS),
+          "",
+        ),
       };
     }
 
@@ -620,8 +640,14 @@ export async function coachReply(
     controller.signal.aborted && (result.truncated ?? !result.generated);
   if (genuinelyStopped) {
     await drain();
-    const text = leadWith(result.receipts ?? "", buffer() || STOPPED_MID_ANSWER);
-    await updateExchangeContent(exchange, text);
+    const shown = buffer() || STOPPED_MID_ANSWER;
+    const text = leadWith(result.receipts ?? "", shown);
+    await updateExchangeContent(
+      exchange,
+      text,
+      undefined,
+      result.toolParts && withFinalAnswer(result.toolParts, shown),
+    );
     return {
       status: "answered",
       text,
@@ -637,6 +663,7 @@ export async function coachReply(
     force: true,
     learned: result.learned,
     daySummary: result.daySummary,
+    toolParts: result.toolParts,
   });
   if (!finalized) {
     await updateExchangeContent(exchange, result.text);
