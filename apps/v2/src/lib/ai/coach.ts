@@ -413,6 +413,10 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        toolParts: withFinalAnswer(
+          turnToolParts(messages, HISTORY_RESULT_TOOLS),
+          "",
+        ),
       };
     }
 
@@ -636,8 +640,14 @@ export async function coachReply(
     controller.signal.aborted && (result.truncated ?? !result.generated);
   if (genuinelyStopped) {
     await drain();
-    const text = leadWith(result.receipts ?? "", buffer() || STOPPED_MID_ANSWER);
-    await updateExchangeContent(exchange, text);
+    const shown = buffer() || STOPPED_MID_ANSWER;
+    const text = leadWith(result.receipts ?? "", shown);
+    await updateExchangeContent(
+      exchange,
+      text,
+      undefined,
+      result.toolParts && withFinalAnswer(result.toolParts, shown),
+    );
     return {
       status: "answered",
       text,

@@ -82,26 +82,31 @@ export function turnToolParts(
   });
 }
 
-function endsWithAnswer(messages: ModelMessage[]): boolean {
-  const last = messages.at(-1);
-  if (!last || last.role !== "assistant") return false;
-  if (typeof last.content === "string") return last.content.trim().length > 0;
-  return contentParts(last).some((part) => part.type === "text");
-}
-
 function withoutText(message: ModelMessage): ModelMessage[] {
+  if (message.role !== "assistant") return [message];
   if (typeof message.content === "string") return [];
   const content = contentParts(message).filter((part) => part.type !== "text");
   return content.length ? [{ ...message, content } as ModelMessage] : [];
 }
 
-export function answerOf(messages: ModelMessage[]): string {
-  if (!endsWithAnswer(messages)) return "";
-  const last = messages.at(-1) as ModelMessage;
-  if (typeof last.content === "string") return last.content;
-  return contentParts(last)
+function answerStart(messages: ModelMessage[]): number {
+  return messages.findLastIndex((message) => message.role === "tool") + 1;
+}
+
+function textOf(message: ModelMessage): string {
+  if (typeof message.content === "string") return message.content.trim();
+  return contentParts(message)
     .filter(hasText)
     .map((part) => String(part.text))
+    .join("\n\n");
+}
+
+export function answerOf(messages: ModelMessage[]): string {
+  return messages
+    .slice(answerStart(messages))
+    .filter((message) => message.role === "assistant")
+    .map(textOf)
+    .filter(Boolean)
     .join("\n\n");
 }
 
@@ -109,11 +114,11 @@ export function withFinalAnswer(
   messages: ModelMessage[],
   answer: string,
 ): ModelMessage[] {
-  const last = messages.at(-1);
-  const kept =
-    last && endsWithAnswer(messages)
-      ? [...messages.slice(0, -1), ...withoutText(last)]
-      : messages;
+  const start = answerStart(messages);
+  const kept = [
+    ...messages.slice(0, start),
+    ...messages.slice(start).flatMap(withoutText),
+  ];
   return answer.trim() ? [...kept, { role: "assistant", content: answer }] : kept;
 }
 
@@ -121,10 +126,7 @@ export function replayAssistant(
   content: string,
   toolParts: ModelMessage[] | undefined,
 ): ModelMessage[] {
-  if (!toolParts?.length) return [{ role: "assistant", content }];
-  return endsWithAnswer(toolParts)
-    ? toolParts
-    : [...toolParts, { role: "assistant", content }];
+  return toolParts?.length ? toolParts : [{ role: "assistant", content }];
 }
 
 export function textTurns(messages: ModelMessage[]): ModelMessage[] {

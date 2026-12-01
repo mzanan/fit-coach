@@ -248,12 +248,14 @@ export async function updateExchangeContent(
   ref: ExchangeRef,
   content: string,
   learned?: string[],
+  toolParts?: ModelMessage[],
 ): Promise<void> {
   await db
     .update(coach_messages)
     .set({
       content,
       ...(learned?.length ? { learned: serializeLearned(learned) } : {}),
+      ...(toolParts ? { tool_parts: serializeToolParts(toolParts) } : {}),
     })
     .where(
       and(

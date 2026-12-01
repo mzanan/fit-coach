@@ -16,7 +16,7 @@ import { learnedFacts, memoryReceipts, writeReceipts, type MemoryWrite } from "@
 import { leadWith } from "@/lib/ai/coachReplyText";
 import { withCoachLedger } from "@/lib/ai/coachLedger";
 import { buildCoachTools, previewApproval } from "@/lib/ai/coachTools";
-import { HISTORY_RESULT_TOOLS, turnToolParts } from "@/lib/ai/historyParts";
+import { HISTORY_RESULT_TOOLS, turnToolParts, withFinalAnswer } from "@/lib/ai/historyParts";
 import { withToolRules } from "@/lib/ai/toolRules";
 import {
   approvalResponseMessage,
@@ -333,7 +333,10 @@ export async function resolvePendingWrite(
       generated: Boolean(text),
       daySummary,
       learned,
-      toolParts: turnToolParts([...answered, ...messages], HISTORY_RESULT_TOOLS),
+      toolParts: withFinalAnswer(
+        turnToolParts([...answered, ...messages], HISTORY_RESULT_TOOLS),
+        text,
+      ),
     });
     after(() =>
       logExchange(userId, ref, exchange.assistantId, setup.instructions, usage, toolLog),

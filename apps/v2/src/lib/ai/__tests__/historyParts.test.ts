@@ -89,15 +89,12 @@ describe("replayAssistant", () => {
     ]);
   });
 
-  it("replays the parts and adds the stored text when the turn ended on a tool result", () => {
+  it("never replays the stored receipts when the turn ended on a tool result", () => {
     const parts = [
       call("b", "log_meal"),
       result("b", "log_meal", { logged: true }),
     ];
-    expect(replayAssistant("Logged Edamame", parts)).toEqual([
-      ...parts,
-      { role: "assistant", content: "Logged Edamame" },
-    ]);
+    expect(replayAssistant("Logged Edamame", parts)).toEqual(parts);
   });
 
   it("uses the model's own answer instead of the stored text with receipts", () => {
@@ -188,6 +185,18 @@ describe("withFinalAnswer", () => {
       { role: "assistant", content: notice },
     ]);
     expect(answerOf(withFinalAnswer([...tools, answer], notice))).toBe(notice);
+  });
+
+  it("keeps a continued answer once", () => {
+    const part2 = {
+      role: "assistant",
+      content: [{ type: "text", text: "PART2" }],
+    } as ModelMessage;
+    const stored = withFinalAnswer([...tools, answer, part2], "Anoté el edamame. PART2");
+    expect(stored).toEqual([
+      ...tools,
+      { role: "assistant", content: "Anoté el edamame. PART2" },
+    ]);
   });
 
   it("adds the answer when the turn ended on a tool result", () => {
