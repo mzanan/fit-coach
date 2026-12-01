@@ -1,0 +1,2 @@
+bucket = "<state bucket from infra/aws/state>"
+region = "ap-southeast-1"

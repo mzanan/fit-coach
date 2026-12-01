@@ -27,8 +27,8 @@ import {
   COACH_MAX_TOOL_STEPS,
 } from "@/lib/ai/limits";
 import type { ReasoningEffort } from "@/lib/ai/options";
-import { toolGateApprovals, toolGateConfig } from "@/lib/ai/toolGate";
 import { logAiEvent, type UsageTotals } from "@/lib/data/aiEvents";
+import { textTurns } from "@/lib/ai/historyParts";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -432,18 +432,9 @@ function repairToolName(
   };
 }
 
-function toolApprovalFor(
-  gated: Set<string>,
-  writes: Set<string>,
-  userId: string,
-) {
-  const gate = toolGateConfig();
-  const judged = gate ? [...writes].filter((name) => !gated.has(name)) : [];
-  if (!gated.size && !judged.length) return undefined;
-  return {
-    ...Object.fromEntries([...gated].map((name) => [name, "user-approval" as const])),
-    ...(gate ? toolGateApprovals(gate, userId, judged, [CONTINUE_PROMPT]) : {}),
-  };
+function toolApprovalFor(gated: Set<string>) {
+  if (!gated.size) return undefined;
+  return Object.fromEntries([...gated].map((name) => [name, "user-approval" as const]));
 }
 
 export async function chatToolsStream(
@@ -466,7 +457,7 @@ export async function chatToolsStream(
   const gated = approvalSet(options.approvalFor);
   const writes = approvalSet(options.writeTools ?? options.approvalFor);
   const maxSteps = options.maxSteps ?? COACH_MAX_TOOL_STEPS;
-  const toolApproval = toolApprovalFor(gated, writes, options.userId);
+  const toolApproval = toolApprovalFor(gated);
   const result = streamText({
     model,
     instructions: options.instructions,
@@ -510,7 +501,9 @@ export async function chatToolsStream(
       }
       stepText = "";
     } else if (part.type === "tool-call") {
-      if (writes.has(part.toolName)) writeCalls.add(part.toolCallId);
+      if (writes.has(part.toolName) && !part.invalid) {
+        writeCalls.add(part.toolCallId);
+      }
       text = "";
       stepText = "";
       stepCalledTool = true;
@@ -619,7 +612,7 @@ export async function chatToolsStream(
     : "No data could be read from the app.";
   const closingInstructions = `${options.instructions}\n\nAnswer the user now from the data below. Do not ask for more data.`;
   const closingMessages: ModelMessage[] = [
-    ...options.messages,
+    ...textTurns(options.messages),
     { role: "user", content: gathered },
   ];
   const closing = streamText({

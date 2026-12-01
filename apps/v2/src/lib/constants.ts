@@ -283,12 +283,6 @@ export const MEAL_WRITE_TOOLS = new Set([WRITE_TOOL, ESTIMATE_TOOL]);
 
 export const WRITE_TOOLS = [...DIRECT_WRITE_TOOLS, ...CARD_WRITE_TOOLS];
 
-const NOT_ESCALATABLE = new Set([ESTIMATE_TOOL, UPDATE_MEAL_TOOL, DELETE_MEAL_TOOL]);
-
-export const TOOL_GATE_ESCALATABLE: ReadonlySet<string> = new Set(
-  DIRECT_WRITE_TOOLS.filter((name) => !NOT_ESCALATABLE.has(name)),
-);
-
 export const DINING_MODES = ["delivery", "cooks"] as const;
 
 export const FATIGUE_TIMES_OF_DAY = [
