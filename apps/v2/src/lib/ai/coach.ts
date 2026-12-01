@@ -92,6 +92,7 @@ export type CoachResult =
       generated: boolean;
       daySummary?: DaySummary;
       receipts?: string;
+      undoable?: boolean;
       stopped?: boolean;
       truncated?: boolean;
       learned?: string[];
@@ -279,6 +280,7 @@ async function toolReply(
           onMemoryWrite: (write) => memoryWrites.push(write),
         }),
         userId,
+        exchange.assistantId,
       ),
       approvalFor: CARD_WRITE_TOOLS,
       writeTools: WRITE_TOOLS,
@@ -385,6 +387,7 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        undoable: Boolean(receipts),
       };
     }
 
@@ -397,6 +400,7 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        undoable: Boolean(receipts),
       };
     }
 

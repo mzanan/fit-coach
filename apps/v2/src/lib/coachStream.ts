@@ -13,6 +13,7 @@ export type CoachStreamEvent =
       daySummary?: DaySummary;
       stopped?: boolean;
       learned?: string[];
+      undoable?: boolean;
     }
   | {
       type: "approval";
@@ -59,6 +60,7 @@ export function coachNdjsonResponse(
                 daySummary: result.daySummary,
                 stopped: result.stopped,
                 learned: result.learned,
+                undoable: result.undoable,
               },
         );
         onDone?.(result);

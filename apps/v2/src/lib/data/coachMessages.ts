@@ -6,6 +6,7 @@ import type { DaySummary } from "@/lib/ai/coach";
 import { parseLearned, serializeLearned } from "@/lib/coachLearned";
 import { COACH_HISTORY_MESSAGE_LIMIT } from "@/lib/constants";
 import { db, schema } from "@/lib/db";
+import { undoableMessageIds } from "@/lib/data/writeUndo";
 import { newId } from "@/lib/utils";
 
 const { coach_messages } = schema;
@@ -23,6 +24,7 @@ export interface CoachMessage {
   created_at: Date;
   daySummary?: DaySummary;
   learned?: string[];
+  undoable?: boolean;
 }
 
 export interface ExchangeRef {
@@ -99,6 +101,13 @@ export async function getFullConversation(
     ? window
     : window.slice(-COACH_HISTORY_MESSAGE_LIMIT);
 
+  const undoable = rows.length
+    ? await undoableMessageIds(
+        userId,
+        rows.filter((row) => row.role === "assistant").map((row) => row.id),
+        rows[0].created_at,
+      )
+    : new Set<string>();
   return rows.map((row) => ({
     id: row.id,
     role: toRole(row.role),
@@ -108,6 +117,7 @@ export async function getFullConversation(
     created_at: row.created_at,
     daySummary: parseDaySummary(row.day_summary),
     learned: parseLearned(row.learned),
+    undoable: undoable.has(row.id),
   }));
 }
 

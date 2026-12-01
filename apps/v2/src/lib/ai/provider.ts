@@ -27,7 +27,6 @@ import {
   COACH_MAX_TOOL_STEPS,
 } from "@/lib/ai/limits";
 import type { ReasoningEffort } from "@/lib/ai/options";
-import { toolGateApprovals, toolGateConfig } from "@/lib/ai/toolGate";
 import { logAiEvent, type UsageTotals } from "@/lib/data/aiEvents";
 
 export interface ChatMessage {
@@ -432,18 +431,9 @@ function repairToolName(
   };
 }
 
-function toolApprovalFor(
-  gated: Set<string>,
-  writes: Set<string>,
-  userId: string,
-) {
-  const gate = toolGateConfig();
-  const judged = gate ? [...writes].filter((name) => !gated.has(name)) : [];
-  if (!gated.size && !judged.length) return undefined;
-  return {
-    ...Object.fromEntries([...gated].map((name) => [name, "user-approval" as const])),
-    ...(gate ? toolGateApprovals(gate, userId, judged, [CONTINUE_PROMPT]) : {}),
-  };
+function toolApprovalFor(gated: Set<string>) {
+  if (!gated.size) return undefined;
+  return Object.fromEntries([...gated].map((name) => [name, "user-approval" as const]));
 }
 
 export async function chatToolsStream(
@@ -466,7 +456,7 @@ export async function chatToolsStream(
   const gated = approvalSet(options.approvalFor);
   const writes = approvalSet(options.writeTools ?? options.approvalFor);
   const maxSteps = options.maxSteps ?? COACH_MAX_TOOL_STEPS;
-  const toolApproval = toolApprovalFor(gated, writes, options.userId);
+  const toolApproval = toolApprovalFor(gated);
   const result = streamText({
     model,
     instructions: options.instructions,

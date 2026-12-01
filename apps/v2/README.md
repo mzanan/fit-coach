@@ -57,7 +57,6 @@ The coach runs on the SDK's native tool loop with read tools (`get_current_time`
 - **Additive writes** (`log_meal`, `log_estimated_meal`, `update_rule`, `log_fatigue`, `log_workout_session`, `log_measurement`) run directly, and the reply shows a receipt of what was saved.
 - **Writes that close the day or change targets** (`close_day`, `set_targets`) pause for a confirmation card through the SDK's `toolApproval`. The pause is emitted over the answer's ndjson stream so the serverless function exits; the card's macros are resolved server-side from the catalog, never from the model's arguments; the pending state lives in a database row, so a backgrounded PWA tab does not lose it.
 - **Capability gate.** Writes are only registered for models whose catalog declares tool support (`canWriteMeals`); any other model is told to send the user to manual logging.
-- **Optional decision gate.** With `JEV_API_KEY` set, each direct write is checked by TypeSafe Jev, a typed decision model, which runs it, refuses it, or falls back to the confirmation card. Calibrated first in the `labs` repository (`p10-jev-tool-gate`).
 
 Where a prompt rule proved insufficient, the rule moved into code: the model choosing a portion size became an app-rendered size picker, and the model claiming a write it never performed became an app-side check against whether the tool actually ran.
 
