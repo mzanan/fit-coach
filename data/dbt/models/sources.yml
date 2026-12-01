@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: write_changes
+        description: Every row change in the app's user tables, copied by dlt (append only, incremental on id).
