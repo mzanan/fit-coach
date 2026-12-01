@@ -134,3 +134,14 @@ export function askOf(question?: string): string {
     ? question.trim()
     : "Give a short read on how today and the week are going, and the next action.";
 }
+
+export function latestTurn(
+  question: string | undefined,
+  replyLanguage: string | null,
+  chatLanguage: string | null | undefined,
+): string {
+  const asked = question?.trim();
+  if (asked) return replyLanguage ? `${asked}\n\n(Reply in ${replyLanguage}.)` : asked;
+  const language = chatLanguage?.trim();
+  return language ? `${askOf()}\n\nReply in ${language}.` : askOf();
+}
