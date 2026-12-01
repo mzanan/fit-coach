@@ -99,6 +99,7 @@ export type CoachResult =
       generated: boolean;
       daySummary?: DaySummary;
       receipts?: string;
+      undoable?: boolean;
       stopped?: boolean;
       truncated?: boolean;
       learned?: string[];
@@ -290,6 +291,7 @@ async function toolReply(
           }),
         ),
         userId,
+        exchange.assistantId,
       ),
       approvalFor: CARD_WRITE_TOOLS,
       writeTools: WRITE_TOOLS,
@@ -397,6 +399,7 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        undoable: Boolean(receipts),
         toolParts: withFinalAnswer(
           turnToolParts(messages, HISTORY_RESULT_TOOLS),
           replayed,
@@ -413,6 +416,7 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
+        undoable: Boolean(receipts),
         toolParts: withFinalAnswer(
           turnToolParts(messages, HISTORY_RESULT_TOOLS),
           "",

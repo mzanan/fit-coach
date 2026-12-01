@@ -229,6 +229,7 @@ export async function resolvePendingWrite(
             }),
           ),
           userId,
+          exchange.assistantId,
         ),
         approvalFor: CARD_WRITE_TOOLS,
         writeTools: WRITE_TOOLS,
@@ -347,6 +348,7 @@ export async function resolvePendingWrite(
       generated: Boolean(text),
       daySummary,
       learned,
+      undoable: true,
     };
   } catch {
     if (signal?.aborted) {

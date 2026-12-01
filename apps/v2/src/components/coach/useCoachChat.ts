@@ -49,6 +49,7 @@ type CoachStreamEvent =
       daySummary?: DaySummary;
       stopped?: boolean;
       learned?: string[];
+      undoable?: boolean;
     }
   | {
       type: "approval";
@@ -208,6 +209,7 @@ export function useCoachChat(
       let generated = true;
       let stopped = false;
       let learned: string[] | undefined;
+      let undoable = false;
       let daySummary: DaySummary | undefined;
       let approval: PendingApproval | null = null;
 
@@ -255,6 +257,7 @@ export function useCoachChat(
           daySummary = event.daySummary;
           stopped = event.stopped ?? false;
           learned = event.learned;
+          undoable = event.undoable ?? false;
         } else if (event.type === "approval") {
           approval = {
             approvalId: event.approvalId,
@@ -287,6 +290,7 @@ export function useCoachChat(
             reasoning: thoughts.trim() || undefined,
             daySummary,
             learned,
+            undoable: undoable && Boolean(assistantId),
           },
         ]);
       }
@@ -397,6 +401,12 @@ export function useCoachChat(
     void clearCoachChat().catch(() => toast.error("Could not clear the chat"));
   }
 
+  const markUndone = useCallback((id: string, content: string) => {
+    setBubbles((current) =>
+      current.map((bubble) => (bubble.id === id ? { ...bubble, content, undoable: false } : bubble)),
+    );
+  }, []);
+
   const editLastUserMessage = useCallback(() => {
     const id = lastUserBubbleId(bubbles);
     const target = bubbles.find((bubble) => bubble.id === id);
@@ -424,5 +434,6 @@ export function useCoachChat(
     clear,
     lastUserId: lastUserBubbleId(bubbles),
     editLastUserMessage,
+    markUndone,
   };
 }

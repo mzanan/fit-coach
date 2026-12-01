@@ -25,6 +25,7 @@ import { EffortMenu } from "@/components/coach/EffortMenu";
 import { ApprovalCard } from "@/components/coach/ApprovalCard";
 import { LearnedChip } from "@/components/coach/LearnedChip";
 import { MacroTable } from "@/components/coach/MacroTable";
+import { UndoButton } from "@/components/coach/UndoButton";
 import {
   useCoachChat,
   type ChatBubble,
@@ -105,10 +106,12 @@ function Turn({
   bubble,
   isLastUser,
   onEdit,
+  onUndone,
 }: {
   bubble: ChatBubble;
   isLastUser: boolean;
   onEdit: () => void;
+  onUndone: (content: string) => void;
 }) {
   if (bubble.role === "user") {
     return (
@@ -147,7 +150,10 @@ function Turn({
       />
       {bubble.daySummary ? <MacroTable summary={bubble.daySummary} /> : null}
       {bubble.learned?.length ? <LearnedChip facts={bubble.learned} /> : null}
-      {!isStreaming ? <CopyButton text={bubble.content} /> : null}
+      <div className="flex items-center gap-1">
+        {!isStreaming ? <CopyButton text={bubble.content} /> : null}
+        {bubble.undoable && !isStreaming ? <UndoButton messageId={bubble.id} onUndone={onUndone} /> : null}
+      </div>
     </div>
   );
 }
@@ -225,6 +231,7 @@ export function CoachPanel({
               bubble={bubble}
               isLastUser={!chat.loading && bubble.id === chat.lastUserId}
               onEdit={chat.editLastUserMessage}
+              onUndone={(content) => chat.markUndone(bubble.id, content)}
             />
           ))}
           {chat.reasoning ? <Thoughts text={chat.reasoning} /> : null}
