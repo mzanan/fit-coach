@@ -104,7 +104,14 @@ import {
 import { getUpcomingReminders } from "@/lib/reminders";
 import { toMealDto } from "@/lib/mealDto";
 import { getDayDetail } from "@/lib/data/dayDetail";
-import { deleteMealForUser, getMealForUser, updateMealForUser } from "@/lib/data/meals";
+import { deleteMealForUser, getMealForUser, mealsOfDay, updateMealForUser } from "@/lib/data/meals";
+import {
+  CLOSED_DAY_NOTE,
+  duplicateMeal,
+  duplicateMealCheck,
+  measurementJump,
+  measurementJumpCheck,
+} from "@/lib/writeChecks";
 import { deleteMealInput, getDayInput, updateMealInput, type UpdateMealInput } from "@/lib/history/schemas";
 import { mealEditPatch, mealRefError, type MealRef } from "@/lib/mealEdit";
 
@@ -127,6 +134,17 @@ interface LogMealInput {
   item_name: string;
   category: MealCategoryKey;
   portions: number;
+  confirmed?: boolean;
+}
+
+const confirmedField = z
+  .boolean()
+  .optional()
+  .describe("true only when the app asked for confirmation on a previous call and the user confirmed");
+
+async function closedDayNote(userId: string, day: string): Promise<{ note?: string }> {
+  const row = await getDay(userId, day);
+  return row?.closed_at ? { note: CLOSED_DAY_NOTE } : {};
 }
 
 const HYDRATED_WORKOUTS = 3;
@@ -944,6 +962,7 @@ export function buildCoachTools(
           .max(MAX_PORTIONS)
           .default(1)
           .describe("servings of that item, 1 unless the user says otherwise"),
+        confirmed: confirmedField,
       }),
       execute: safeWithCallId(
         "log_meal",
@@ -958,6 +977,13 @@ export function buildCoachTools(
             portions: input.portions,
           });
           if (!resolved.ok) return { logged: false, error: resolved.error };
+          if (!input.confirmed) {
+            const repeated = duplicateMeal(await mealsOfDay(userId, today), {
+              category: input.category,
+              catalogItemId: resolved.meal.catalog_item_id,
+            });
+            if (repeated) return duplicateMealCheck(repeated);
+          }
 
           await insertResolvedMeal(
             userId,
@@ -968,6 +994,7 @@ export function buildCoachTools(
           revalidatePath("/");
           return {
             logged: true,
+            ...(await closedDayNote(userId, today)),
             meal: {
               name: resolved.meal.name,
               category: input.category,
@@ -992,6 +1019,7 @@ export function buildCoachTools(
         fat_g: z.number().min(0).max(300),
         carbs_g: z.number().min(0).max(600),
         alcohol_g: alcoholGrams.default(0),
+        confirmed: confirmedField,
       }),
       execute: safe(
         "log_estimated_meal",
@@ -1002,12 +1030,21 @@ export function buildCoachTools(
           fat_g: number;
           carbs_g: number;
           alcohol_g: number;
+          confirmed?: boolean;
         }) => {
+          if (!input.confirmed) {
+            const repeated = duplicateMeal(await mealsOfDay(userId, today), {
+              category: input.category,
+              name: input.name,
+            });
+            if (repeated) return duplicateMealCheck(repeated);
+          }
           await insertEstimatedMeal(userId, input, input.category, today);
           revalidatePath("/");
           return {
             logged: true,
             estimated: true,
+            ...(await closedDayNote(userId, today)),
             meal: {
               name: input.name,
               category: input.category,
@@ -1135,6 +1172,7 @@ export function buildCoachTools(
           });
           return {
             logged: true,
+            ...(await closedDayNote(userId, today)),
             fatigue: {
               time_of_day: input.time_of_day,
               score: input.score,
@@ -1160,6 +1198,7 @@ export function buildCoachTools(
           revalidatePath("/workout");
           return {
             logged: true,
+            ...(await closedDayNote(userId, today)),
             session: {
               label: resolved.label,
               exercises: resolved.exercises.map((exercise) => ({
@@ -1179,11 +1218,18 @@ export function buildCoachTools(
         value: measurementValueSchema.describe(
           "the measured value, cm for waist or kg for weight; omit or pass null for photo",
         ),
+        confirmed: confirmedField,
       }),
       execute: safe(
         "log_measurement",
-        async (input: { type: string; value: number | null }) => {
+        async (input: { type: string; value: number | null; confirmed?: boolean }) => {
           const value = input.type === "photo" ? null : input.value;
+          if (!input.confirmed && value !== null) {
+            const previous = await getLatestMeasurement(userId, input.type);
+            if (previous?.value != null && measurementJump(input.type, previous.value, value)) {
+              return measurementJumpCheck(input.type, previous.value, value);
+            }
+          }
           await saveMeasurement(userId, {
             type: input.type,
             value,
@@ -1191,6 +1237,7 @@ export function buildCoachTools(
           });
           return {
             logged: true,
+            ...(await closedDayNote(userId, today)),
             measurement: { type: input.type, value },
           };
         },

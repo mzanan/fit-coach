@@ -37,3 +37,10 @@ export async function deleteMealForUser(userId: string, mealId: string): Promise
     .returning({ id: meals.id });
   return deleted.length > 0;
 }
+
+export async function mealsOfDay(userId: string, day: string) {
+  return db
+    .select({ id: meals.id, name: meals.name, category: meals.category, catalog_item_id: meals.catalog_item_id })
+    .from(meals)
+    .where(and(eq(meals.user_id, userId), eq(meals.logical_day, day)));
+}

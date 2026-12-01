@@ -14,6 +14,7 @@ export interface ChatBubble {
   reasoning?: string;
   daySummary?: DaySummary;
   learned?: string[];
+  undoable?: boolean;
 }
 
 const MAX_FUNCTION_DURATION_MS = (COACH_MAX_DURATION_SECONDS + 30) * 1000;
@@ -34,6 +35,7 @@ export function toBubbles(messages: CoachMessage[]): ChatBubble[] {
         : message.status,
     daySummary: message.daySummary,
     learned: message.learned,
+    undoable: message.undoable,
   }));
 }
 
