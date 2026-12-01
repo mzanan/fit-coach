@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, unstable_cache: <T>(fn: T) => fn, revalidateTag: () => {} }));
 
 import { withCoachLedger } from "@/lib/ai/coachLedger";
+import { answerOf, parseToolParts } from "@/lib/ai/historyParts";
 import { buildCoachTools } from "@/lib/ai/coachTools";
 import { undoableMessageIds, undoCoachMessage } from "@/lib/data/writeUndo";
 import { db, schema } from "@/lib/db";
@@ -46,8 +47,8 @@ beforeAll(async () => {
   );
   await owner.query(`insert into profiles (user_id, created_at, updated_at) values ($1, now(), now())`, [userId]);
   await owner.query(
-    `insert into coach_messages (id, user_id, role, content, created_at) values ($1, $2, 'assistant', 'Logged (aprox) Phở bò', now() - interval '1 minute')`,
-    [runId, userId],
+    `insert into coach_messages (id, user_id, role, content, tool_parts, created_at) values ($1, $2, 'assistant', 'Logged (aprox) Phở bò', $3, now() - interval '1 minute')`,
+    [runId, userId, JSON.stringify([{ role: "assistant", content: "Anoté el phở." }])],
   );
   await owner.query(
     `insert into coach_messages (id, user_id, role, content, created_at) values ($1, $2, 'assistant', 'Logged Upper A', now() - interval '1 minute')`,
@@ -97,11 +98,12 @@ describe("undo a coach message", () => {
     expect(measurements).toHaveLength(0);
     const [message] = await asUser(() =>
       db
-        .select({ content: schema.coach_messages.content })
+        .select({ content: schema.coach_messages.content, tool_parts: schema.coach_messages.tool_parts })
         .from(schema.coach_messages)
         .where(and(eq(schema.coach_messages.id, runId), eq(schema.coach_messages.user_id, userId))),
     );
     expect(message.content.endsWith(UNDONE_NOTE)).toBe(true);
+    expect(answerOf(parseToolParts(message.tool_parts) ?? [])).toBe(`Anoté el phở.\n\n${UNDONE_NOTE}`);
     expect((await asUser(() => undoableMessageIds(userId, [runId], since))).has(runId)).toBe(false);
   });
 

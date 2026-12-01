@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, gt, gte, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 
+import { answerOf, parseToolParts, serializeToolParts, withFinalAnswer } from "@/lib/ai/historyParts";
 import { COACH_KEY_PREFIX, coachRunKeyPrefix, runIdOfKey, UNDO_KEY_PREFIX, undoKey } from "@/lib/coachWriteKeys";
 import { db, schema } from "@/lib/db";
 import { runLedgered } from "@/lib/ledger/runLedgered";
@@ -103,9 +104,19 @@ async function applyStep(tx: Executor, userId: string, step: UndoStep) {
   );
 }
 
+function undoneToolParts(raw: string | null): string | null {
+  const parts = parseToolParts(raw);
+  if (!parts) return raw;
+  return serializeToolParts(withFinalAnswer(parts, [answerOf(parts), UNDONE_NOTE].filter(Boolean).join("\n\n")));
+}
+
 export async function undoCoachMessage(userId: string, messageId: string): Promise<UndoResult> {
   const [message] = await db
-    .select({ content: coach_messages.content, created_at: coach_messages.created_at })
+    .select({
+      content: coach_messages.content,
+      created_at: coach_messages.created_at,
+      tool_parts: coach_messages.tool_parts,
+    })
     .from(coach_messages)
     .where(and(eq(coach_messages.id, messageId), eq(coach_messages.user_id, userId)))
     .limit(1);
@@ -128,7 +139,7 @@ export async function undoCoachMessage(userId: string, messageId: string): Promi
         for (const step of plan.steps) await applyStep(tx, userId, step);
         await tx
           .update(coach_messages)
-          .set({ content: `${message.content}\n\n${UNDONE_NOTE}` })
+          .set({ content: `${message.content}\n\n${UNDONE_NOTE}`, tool_parts: undoneToolParts(message.tool_parts) })
           .where(and(eq(coach_messages.id, messageId), eq(coach_messages.user_id, userId)));
         return { undone: true };
       }),

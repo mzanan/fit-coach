@@ -28,6 +28,7 @@ import {
 } from "@/lib/ai/limits";
 import type { ReasoningEffort } from "@/lib/ai/options";
 import { logAiEvent, type UsageTotals } from "@/lib/data/aiEvents";
+import { textTurns } from "@/lib/ai/historyParts";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -500,7 +501,9 @@ export async function chatToolsStream(
       }
       stepText = "";
     } else if (part.type === "tool-call") {
-      if (writes.has(part.toolName)) writeCalls.add(part.toolCallId);
+      if (writes.has(part.toolName) && !part.invalid) {
+        writeCalls.add(part.toolCallId);
+      }
       text = "";
       stepText = "";
       stepCalledTool = true;
@@ -609,7 +612,7 @@ export async function chatToolsStream(
     : "No data could be read from the app.";
   const closingInstructions = `${options.instructions}\n\nAnswer the user now from the data below. Do not ask for more data.`;
   const closingMessages: ModelMessage[] = [
-    ...options.messages,
+    ...textTurns(options.messages),
     { role: "user", content: gathered },
   ];
   const closing = streamText({
