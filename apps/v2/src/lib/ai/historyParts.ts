@@ -89,6 +89,34 @@ function endsWithAnswer(messages: ModelMessage[]): boolean {
   return contentParts(last).some((part) => part.type === "text");
 }
 
+function withoutText(message: ModelMessage): ModelMessage[] {
+  if (typeof message.content === "string") return [];
+  const content = contentParts(message).filter((part) => part.type !== "text");
+  return content.length ? [{ ...message, content } as ModelMessage] : [];
+}
+
+export function answerOf(messages: ModelMessage[]): string {
+  if (!endsWithAnswer(messages)) return "";
+  const last = messages.at(-1) as ModelMessage;
+  if (typeof last.content === "string") return last.content;
+  return contentParts(last)
+    .filter(hasText)
+    .map((part) => String(part.text))
+    .join("\n\n");
+}
+
+export function withFinalAnswer(
+  messages: ModelMessage[],
+  answer: string,
+): ModelMessage[] {
+  const last = messages.at(-1);
+  const kept =
+    last && endsWithAnswer(messages)
+      ? [...messages.slice(0, -1), ...withoutText(last)]
+      : messages;
+  return answer.trim() ? [...kept, { role: "assistant", content: answer }] : kept;
+}
+
 export function replayAssistant(
   content: string,
   toolParts: ModelMessage[] | undefined,

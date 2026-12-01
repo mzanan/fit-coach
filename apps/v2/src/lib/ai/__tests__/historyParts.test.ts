@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 import {
   HISTORY_RESULT_TOOLS,
   parseToolParts,
+  answerOf,
   replayAssistant,
   serializeToolParts,
   textTurns,
   turnToolParts,
+  withFinalAnswer,
 } from "@/lib/ai/historyParts";
 
 function call(id: string, toolName: string, input: unknown = {}): ModelMessage {
@@ -173,5 +175,26 @@ describe("textTurns", () => {
       { role: "user", content: "anotá edamame" },
       { role: "assistant", content: "Anoté el edamame." },
     ]);
+  });
+});
+
+describe("withFinalAnswer", () => {
+  const tools = [call("b", "log_meal"), result("b", "log_meal", { logged: true })];
+
+  it("replaces the model's last answer so app notices reach the next turn", () => {
+    const notice = "Nothing was logged.\n\nAnoté el edamame.";
+    expect(withFinalAnswer([...tools, answer], notice)).toEqual([
+      ...tools,
+      { role: "assistant", content: notice },
+    ]);
+    expect(answerOf(withFinalAnswer([...tools, answer], notice))).toBe(notice);
+  });
+
+  it("adds the answer when the turn ended on a tool result", () => {
+    expect(withFinalAnswer(tools, "Anoté el edamame.")).toEqual([
+      ...tools,
+      { role: "assistant", content: "Anoté el edamame." },
+    ]);
+    expect(answerOf(tools)).toBe("");
   });
 });

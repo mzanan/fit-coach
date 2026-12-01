@@ -25,6 +25,7 @@ import {
   HISTORY_RESULT_TOOLS,
   replayAssistant,
   turnToolParts,
+  withFinalAnswer,
 } from "@/lib/ai/historyParts";
 import { withToolRules } from "@/lib/ai/toolRules";
 import { buildCoachTools, previewApproval } from "@/lib/ai/coachTools";
@@ -367,8 +368,8 @@ async function toolReply(
           }),
         );
       }
-      const answer = leadWith(
-        [receipts, notice].filter(Boolean).join("\n\n"),
+      const replayed = leadWith(
+        notice,
         text +
           (await offCatalogWarning(
             ref,
@@ -377,6 +378,7 @@ async function toolReply(
             toolLog.some((entry) => entry.startsWith(`${CATALOG_SEARCH_TOOL}(`)),
           )),
       );
+      const answer = leadWith(receipts, replayed);
       after(() =>
         logExchange(
           userId,
@@ -395,7 +397,10 @@ async function toolReply(
         learned,
         daySummary,
         receipts,
-        toolParts: turnToolParts(messages, HISTORY_RESULT_TOOLS),
+        toolParts: withFinalAnswer(
+          turnToolParts(messages, HISTORY_RESULT_TOOLS),
+          replayed,
+        ),
       };
     }
 
