@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: stg_write_changes
+    columns:
+      - name: change_id
+        data_tests: [unique, not_null]
+      - name: op
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["insert", "update", "delete"]
+  - name: fct_meal_events
+    description: One row per change to a meal, with the meal fields read from the row after the change (before, for deletes).
+    columns:
+      - name: change_id
+        data_tests: [unique, not_null]
+  - name: agg_daily_writes
+    description: Changes per UTC day, writer (coach, app, mcp, cron), table and operation.
+  - name: coach_meal_reverts
+    description: Meals the coach logged that were corrected or deleted by a later, separate write within a day; the coach's error signal.

@@ -1,0 +1,2 @@
+staging_bucket = "<unique bucket name>"
+allowed_cidrs  = ["<your ip>/32"]

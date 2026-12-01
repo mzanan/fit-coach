@@ -1,0 +1,14 @@
+name: fit_coach
+version: "1.0.0"
+config-version: 2
+profile: fit_coach
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+
+models:
+  fit_coach:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

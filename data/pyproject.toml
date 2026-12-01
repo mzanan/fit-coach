@@ -1,0 +1,19 @@
+[project]
+name = "fit-coach-data"
+version = "0.1.0"
+description = "fit-coach v2 analytics: dlt copies write_changes from Neon to Redshift (S3 staging), dbt builds the models."
+requires-python = ">=3.12"
+dependencies = [
+  "dlt[redshift,s3,sql_database]>=1.9",
+  "psycopg[binary]>=3.2",
+  "dbt-redshift>=1.9",
+]
+
+[dependency-groups]
+local = [
+  "dlt[duckdb]>=1.9",
+  "dbt-duckdb>=1.9",
+]
+
+[tool.uv]
+package = false

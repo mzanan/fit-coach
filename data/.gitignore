@@ -1,0 +1,7 @@
+.venv/
+*.duckdb
+*.duckdb.wal
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+.dlt/secrets.toml
