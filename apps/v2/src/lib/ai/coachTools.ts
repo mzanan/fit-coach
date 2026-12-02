@@ -7,6 +7,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 
 import {
+  findLiveItem,
   insertEstimatedMeal,
   insertResolvedMeal,
   resolveCatalogMeal,
@@ -113,7 +114,15 @@ import {
   measurementJumpCheck,
 } from "@/lib/writeChecks";
 import { deleteMealInput, getDayInput, updateMealInput, type UpdateMealInput } from "@/lib/history/schemas";
-import { mealEditPatch, mealRefError, type MealRef } from "@/lib/mealEdit";
+import {
+  catalogSwitchError,
+  catalogSwitchPatch,
+  mealEditPatch,
+  mealRefError,
+  type MealPatch,
+  type MealRef,
+} from "@/lib/mealEdit";
+import { saveGuardedAlias } from "@/lib/data/catalogAliases";
 
 const { meals, workouts } = schema;
 
@@ -772,7 +781,7 @@ export function buildCoachTools(
     }),
     search_catalog: tool({
       description:
-        "Search the user's saved food catalog by name or place. Each result carries the `id` you must pass to log_meal together with its exact `name`. Pass every term worth trying in one call: they are searched together. The catalog is stored in the words the user typed, often English even when they ask in another language, so include the English translation of each term alongside the original. When nothing matches the terms it returns a sample spread across the user's places, so a miss is not an empty catalog. Read the `note` field: it tells you what the result actually is. Each item's `match` says whether its name is the food searched (`name`), it only contains one of the words as an ingredient or place (`contains`), or it is a catalog sample (`sample`). A macro of null means that number was never recorded: say so instead of guessing it.",
+        "Search the user's saved food catalog by name or place. Each result carries the `id` you must pass to log_meal together with its exact `name`. Pass every term worth trying in one call: they are searched together. The catalog is stored in the words the user typed, often English even when they ask in another language, so include the English translation of each term alongside the original. When nothing matches the terms it returns a sample spread across the user's places, so a miss is not an empty catalog. Read the `note` field: it tells you what the result actually is. Each item's `match` is `alias` (a nickname the user confirmed for it), `strong` (every word of a term is in its name), `partial` (only some words are) or `sample` (not matched, a catalog sample); `best_match` is the best label found, `none` when nothing matched. A macro of null means that number was never recorded: say so instead of guessing it.",
       inputSchema: z.object({
         queries: z.array(z.string().trim().min(1)).min(1),
       }),
@@ -1011,7 +1020,7 @@ export function buildCoachTools(
     }),
     log_estimated_meal: tool({
       description:
-        "Log a meal the user ate that is NOT in their catalog, with macros you estimate for the amount they said they ate. Use this whenever the user asks to log something and search_catalog returned no matching item: never ask whether to log it or whether to add it to the catalog, estimate and call this. Pass the food name as the user said it and integer grams of protein, fat and carbs for the portion eaten, plus grams of alcohol (ethanol) for alcoholic drinks. The app marks the entry as an estimate. This writes immediately, with no confirmation step.",
+        "Log a meal the user ate that is NOT in their catalog, with macros you estimate for the amount they said they ate. Use this whenever the user asks to log something and search_catalog returned no matching item: never ask whether to log it or whether to add it to the catalog, estimate and call this. Pass the food name as the user said it and integer grams of protein, fat and carbs for the portion eaten, plus grams of alcohol (ethanol) for alcoholic drinks. When the user ate a catalog dish with a change they described (with X instead of Y, without X, extra X), this is also the tool: never ask which item they meant, start from that item's macros, adjust them for the change and pass its id as based_on_item_id. The app marks the entry as an estimate. This writes immediately, with no confirmation step.",
       inputSchema: z.object({
         name: z.string().trim().min(1).max(120).describe("the food as the user named it, e.g. 'Jugo de naranja exprimido sin azúcar (vaso)'"),
         category: z.enum(CATEGORY_KEYS),
@@ -1019,6 +1028,11 @@ export function buildCoachTools(
         fat_g: z.number().min(0).max(300),
         carbs_g: z.number().min(0).max(600),
         alcohol_g: alcoholGrams.default(0),
+        based_on_item_id: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("id of the catalog item this dish is a modified version of, from search_catalog"),
         confirmed: confirmedField,
       }),
       execute: safe(
@@ -1030,8 +1044,18 @@ export function buildCoachTools(
           fat_g: number;
           carbs_g: number;
           alcohol_g: number;
+          based_on_item_id?: string;
           confirmed?: boolean;
         }) => {
+          const basedOn = input.based_on_item_id
+            ? await findLiveItem(userId, input.based_on_item_id)
+            : null;
+          if (input.based_on_item_id && !basedOn) {
+            return {
+              logged: false,
+              error: "based_on_item_id is not a catalog item. Use an id from search_catalog, or leave it out.",
+            };
+          }
           if (!input.confirmed) {
             const repeated = duplicateMeal(await mealsOfDay(userId, today), {
               category: input.category,
@@ -1039,11 +1063,17 @@ export function buildCoachTools(
             });
             if (repeated) return duplicateMealCheck(repeated);
           }
-          await insertEstimatedMeal(userId, input, input.category, today);
+          await insertEstimatedMeal(
+            userId,
+            { ...input, place: basedOn?.place ?? null },
+            input.category,
+            today,
+          );
           revalidatePath("/");
           return {
             logged: true,
             estimated: true,
+            ...(basedOn ? { based_on: basedOn.name } : {}),
             ...(await closedDayNote(userId, today)),
             meal: {
               name: input.name,
@@ -1061,18 +1091,46 @@ export function buildCoachTools(
     }),
     update_meal: tool({
       description:
-        "Correct one meal the user already logged, on any day. Read the day first with get_today or get_day and pass that meal's id, its day and its current name. Change only what the user corrected: the name, the category, the amount with scale (0.5 for half, 2 for double, it multiplies every macro), or exact macro numbers. Only call this when the user says a logged meal is wrong; never log a new meal to correct an old one. This writes immediately, with no confirmation step.",
+        "Correct one meal the user already logged, on any day. Read the day first with get_today or get_day and pass that meal's id, its day and its current name. Change only what the user corrected: the name, the category, the amount with scale (0.5 for half, 2 for double, it multiplies every macro), or exact macro numbers. When the user says the logged food was the wrong one and the right one is in the catalog, search it and switch the meal to it with catalog_item_id and item_name: never rewrite the name and macros by hand for a food the catalog has. Only call this when the user says a logged meal is wrong; never log a new meal to correct an old one. This writes immediately, with no confirmation step.",
       inputSchema: updateMealInput,
       execute: safe("update_meal", async (input: UpdateMealInput) => {
         const before = await getMealForUser(userId, input.meal_id);
         const refError = mealRefError(before, input);
         if (refError || !before) return { logged: false, error: refError };
-        const edit = mealEditPatch(before, input);
-        if (!edit.ok) return { logged: false, error: edit.error };
-        const after = await updateMealForUser(userId, input.meal_id, edit.patch);
+        const switchError = catalogSwitchError(input);
+        if (switchError) return { logged: false, error: switchError };
+        let patch: MealPatch;
+        if (input.catalog_item_id) {
+          const resolved = await resolveCatalogMeal(userId, {
+            itemId: input.catalog_item_id,
+            itemName: input.item_name,
+            portions: input.portions,
+          });
+          if (!resolved.ok) return { logged: false, error: resolved.error };
+          patch = catalogSwitchPatch(resolved.meal, input.category);
+        } else {
+          const edit = mealEditPatch(before, input);
+          if (!edit.ok) return { logged: false, error: edit.error };
+          patch = edit.patch;
+        }
+        const after = await updateMealForUser(userId, input.meal_id, patch);
         if (!after) return { logged: false, error: `No meal with id ${input.meal_id}.` };
+        const switchedItem =
+          after.catalog_item_id && after.catalog_item_id !== before.catalog_item_id
+            ? after.catalog_item_id
+            : null;
+        const alias =
+          switchedItem && input.user_term
+            ? await saveGuardedAlias(userId, switchedItem, input.user_term, "correction")
+            : null;
         revalidatePath("/");
-        return { logged: true, day: input.day, before: toMealDto(before), meal: toMealDto(after) };
+        return {
+          logged: true,
+          day: input.day,
+          before: toMealDto(before),
+          meal: toMealDto(after),
+          ...(alias?.saved ? { remembered_term: input.user_term } : {}),
+        };
       }),
     }),
     delete_meal: tool({

@@ -308,6 +308,23 @@ export const catalog_items = pgTable(
   (t) => [index("catalog_items_user_idx").on(t.user_id)],
 );
 
+export const catalog_aliases = pgTable(
+  "catalog_aliases",
+  {
+    id: text("id").primaryKey(),
+    user_id: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    item_id: text("item_id")
+      .notNull()
+      .references(() => catalog_items.id, { onDelete: "cascade" }),
+    alias_norm: text("alias_norm").notNull(),
+    source: text("source").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (t) => [uniqueIndex("catalog_aliases_user_alias_idx").on(t.user_id, t.alias_norm)],
+);
+
 export const days = pgTable(
   "days",
   {
@@ -881,6 +898,7 @@ export const write_changes = pgTable(
 
 export type Profile = typeof profiles.$inferSelect;
 export type CatalogItem = typeof catalog_items.$inferSelect;
+export type CatalogAlias = typeof catalog_aliases.$inferSelect;
 export type CatalogComponent = typeof catalog_components.$inferSelect;
 export type Meal = typeof meals.$inferSelect;
 export type UserRule = typeof user_rules.$inferSelect;
