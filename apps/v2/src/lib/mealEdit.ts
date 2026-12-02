@@ -12,8 +12,35 @@ export interface MealEditInput {
 }
 
 export type MealPatch = Partial<
-  Pick<Meal, "name" | "category" | "protein_g" | "fat_g" | "carbs_g" | "alcohol_g">
+  Pick<
+    Meal,
+    | "name"
+    | "category"
+    | "protein_g"
+    | "fat_g"
+    | "carbs_g"
+    | "alcohol_g"
+    | "place"
+    | "fat_quality"
+    | "catalog_item_id"
+  >
 >;
+
+export interface CatalogSwitchInput extends MealEditInput {
+  catalog_item_id?: string;
+  item_name?: string;
+}
+
+export interface SwitchTarget {
+  catalog_item_id: string;
+  name: string;
+  place: string | null;
+  protein_g: number;
+  fat_g: number;
+  carbs_g: number;
+  alcohol_g: number;
+  fat_quality: string | null;
+}
 
 const MACRO_KEYS = ["protein_g", "fat_g", "carbs_g", "alcohol_g"] as const;
 
@@ -44,6 +71,27 @@ export function mealEditPatch(
     return { ok: false, error: "Nothing to change: pass at least one field." };
   }
   return { ok: true, patch };
+}
+
+export function catalogSwitchError(input: CatalogSwitchInput): string | null {
+  if (!input.catalog_item_id) return null;
+  if (!input.item_name) return "Pass item_name, the exact name of the catalog item, with catalog_item_id.";
+  const extra = input.name !== undefined || input.scale !== undefined || MACRO_KEYS.some((key) => input[key] !== undefined);
+  return extra ? "With catalog_item_id the app takes the name and macros from the item: pass no name, scale or macros." : null;
+}
+
+export function catalogSwitchPatch(target: SwitchTarget, category: string | undefined): MealPatch {
+  return {
+    catalog_item_id: target.catalog_item_id,
+    name: target.name,
+    place: target.place,
+    protein_g: target.protein_g,
+    fat_g: target.fat_g,
+    carbs_g: target.carbs_g,
+    alcohol_g: target.alcohol_g,
+    fat_quality: target.fat_quality,
+    ...(category !== undefined ? { category } : {}),
+  };
 }
 
 export interface MealRef {

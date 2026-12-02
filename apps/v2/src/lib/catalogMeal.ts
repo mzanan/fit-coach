@@ -60,6 +60,21 @@ async function findUniqueByName(
   return matches.length === 1 ? matches[0] : null;
 }
 
+export async function findLiveItem(userId: string, itemId: string) {
+  const [item] = await db
+    .select()
+    .from(catalog_items)
+    .where(
+      and(
+        eq(catalog_items.id, itemId),
+        eq(catalog_items.user_id, userId),
+        eq(catalog_items.archived, false),
+      ),
+    )
+    .limit(1);
+  return item ?? null;
+}
+
 export interface ResolveInput {
   itemId: string;
   itemName?: string;
@@ -89,17 +104,7 @@ export async function resolveCatalogMeal(
     };
   }
 
-  const [item] = await db
-    .select()
-    .from(catalog_items)
-    .where(
-      and(
-        eq(catalog_items.id, input.itemId),
-        eq(catalog_items.user_id, userId),
-        eq(catalog_items.archived, false),
-      ),
-    )
-    .limit(1);
+  const item = await findLiveItem(userId, input.itemId);
 
   if (!item) {
     const recovered = input.itemName
@@ -210,6 +215,7 @@ export async function sizeVariantsOf(
 
 export interface EstimatedMeal {
   name: string;
+  place?: string | null;
   protein_g: number;
   fat_g: number;
   carbs_g: number;
@@ -229,7 +235,7 @@ export async function insertEstimatedMeal(
     logical_day: day,
     category,
     name: meal.name,
-    place: null,
+    place: meal.place ?? null,
     protein_g: round(meal.protein_g),
     fat_g: round(meal.fat_g),
     carbs_g: round(meal.carbs_g),

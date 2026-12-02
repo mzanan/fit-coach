@@ -11,6 +11,7 @@ import {
   listCatalogItems,
   updateCatalogItem,
 } from "@/lib/data/catalogItems";
+import { saveGuardedAlias } from "@/lib/data/catalogAliases";
 import { deactivateRule, listActiveRules } from "@/lib/data/coachRules";
 import { setDayFields } from "@/lib/data/dayFields";
 import { deleteFatigueLog, listFatigueLogs, writeFatigueLog } from "@/lib/data/fatigueLogs";
@@ -18,6 +19,7 @@ import { deletePlan, updatePlan } from "@/lib/data/plans";
 import { updateProfileFields } from "@/lib/data/profileFields";
 import { deleteWorkoutForDay } from "@/lib/data/workouts";
 import type { FatigueTimeOfDay } from "@/lib/constants";
+import { headName } from "@/lib/catalogMatch/matchTokens";
 import { dayConfig } from "@/lib/dates";
 import type { Profile } from "@/lib/db/schema";
 import {
@@ -182,7 +184,7 @@ export function registerManageTools(server: McpServer, userId: string, profile: 
     "manage_catalog",
     {
       description:
-        "The user's saved food catalog. action list: every item with ids (filter by place, paginate with offset). action create: fields with at least name. action update: id and the fields to change (archived: true takes it out of rotation). action delete: id.",
+        "The user's saved food catalog. action list: every item with ids (filter by place, paginate with offset). action create: fields with at least name. action update: id and the fields to change (archived: true takes it out of rotation; add successor_id when another item replaces it). action delete: id.",
       inputSchema: manageCatalogInput,
     },
     async (input) => {
@@ -210,9 +212,16 @@ export function registerManageTools(server: McpServer, userId: string, profile: 
       if (!input.id || !input.fields || !Object.keys(input.fields).length) {
         return toolError("update needs id and at least one field.");
       }
+      if (input.successor_id && input.fields.archived !== true) {
+        return toolError("successor_id goes with fields.archived true.");
+      }
       const item = await updateCatalogItem(userId, input.id, input.fields);
+      if (!item) return toolError(`No catalog item with id ${input.id}.`);
+      const alias = input.successor_id
+        ? await saveGuardedAlias(userId, input.successor_id, headName(item.name), "archive_successor")
+        : null;
       refreshCatalog();
-      return item ? toolTextContent({ saved: true, item }) : toolError(`No catalog item with id ${input.id}.`);
+      return toolTextContent({ saved: true, item, ...(alias ? { successor_alias: alias } : {}) });
     },
   );
 

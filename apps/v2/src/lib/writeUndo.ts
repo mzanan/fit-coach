@@ -19,6 +19,7 @@ export const UNDOABLE_TABLES: ReadonlySet<string> = new Set([
   "fatigue_logs",
   "user_rules",
   "memory_files",
+  "catalog_aliases",
   "health_events",
   "pending_items",
 ]);

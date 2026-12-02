@@ -142,6 +142,20 @@ export const updateMealInput = z.object({
   fat_g: z.number().min(0).max(500).optional(),
   carbs_g: z.number().min(0).max(1000).optional(),
   alcohol_g: alcoholGrams.optional(),
+  catalog_item_id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("switch the meal to this catalog item, from search_catalog, when the user says the logged food was the wrong one; the app takes the name and macros from the item, so pass no name, scale or macros with it"),
+  item_name: z.string().trim().min(1).max(200).optional().describe("exact name of that same catalog item; required with catalog_item_id"),
+  portions: z.number().positive().max(10).optional().describe("servings of that catalog item, 1 unless the user says otherwise"),
+  user_term: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .optional()
+    .describe("only with catalog_item_id, and only when the user says their own word or nickname for the food means that item ('el de gym es el de banana'): those words as the user wrote them"),
 });
 
 export type UpdateMealInput = z.infer<typeof updateMealInput>;

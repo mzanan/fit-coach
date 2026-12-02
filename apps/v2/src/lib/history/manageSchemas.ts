@@ -109,6 +109,9 @@ export const manageCatalogInput = z.object({
   action: z.enum(["list", "create", "update", "delete"]),
   id: id.optional().describe("update and delete: id from list"),
   fields: catalogFields.optional().describe("create: name required; update: the fields to change"),
+  successor_id: id
+    .optional()
+    .describe("update with archived true: id of the live item that replaces the archived one; the app then finds the new item when the user uses the old name"),
   place: z.string().trim().max(120).optional().describe("list: filter by place"),
   include_archived: z.boolean().default(false),
   offset: z.number().int().min(0).default(0),
