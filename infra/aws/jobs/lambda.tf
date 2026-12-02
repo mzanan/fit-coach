@@ -23,7 +23,7 @@ resource "aws_lambda_function" "fanout" {
   filename         = data.archive_file.lambda.output_path
   source_code_hash = data.archive_file.lambda.output_base64sha256
   timeout          = 60
-  memory_size      = 128
+  memory_size      = 256
   logging_config {
     log_format = "Text"
     log_group  = aws_cloudwatch_log_group.fanout.name
@@ -46,7 +46,7 @@ resource "aws_lambda_function" "worker" {
   filename         = data.archive_file.lambda.output_path
   source_code_hash = data.archive_file.lambda.output_base64sha256
   timeout          = 60
-  memory_size      = 128
+  memory_size      = 256
   logging_config {
     log_format = "Text"
     log_group  = aws_cloudwatch_log_group.worker.name
