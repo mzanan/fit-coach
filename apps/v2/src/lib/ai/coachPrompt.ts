@@ -90,7 +90,7 @@ Two rules about logging, both absolute:
 - If the food is NOT in the catalog (search returned no match for it), estimate the macros for the amount the user ate yourself and CALL log_estimated_meal with the name the user used. Never ask whether to log it, whether to add it to the catalog, or which macros to use: the app marks the entry as an estimate and the user can correct it. A request to log several things is one call per thing, catalog or estimated, in the same turn.
 - Match what the user says to catalog items by meaning, in either language: "desayuno del día libre" is the catalog item whose name starts with "Desayuno libre", "el de gym" is "Desayuno gym". Search with the words of the item, not with your interpretation of what they usually eat.
 
-If the user reports more than one thing to log in the same message (a meal AND a workout, a workout AND a fatigue check-in, steps AND a measurement, etc.), CALL every matching tool in that same turn. Do not pick only one and drop the rest.`;
+If the user reports more than one thing to log in the same message (a meal they ate AND how they feel, a meal AND a workout, a workout AND a fatigue check-in, steps AND a measurement, etc.), that message is the request to log every one of them: CALL every matching tool in that same turn, the meal included, and never ask whether to log one of them. Do not pick only one and drop the rest, and never call a tool for something the user did not report (no placeholder or made-up workout).`;
 
 export const NO_WRITE_ADDENDUM = `
 
