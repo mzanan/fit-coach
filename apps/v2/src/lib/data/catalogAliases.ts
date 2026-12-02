@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { aliasRejection, type AliasRejection, type AliasSource } from "@/lib/catalogMatch/aliasGuard";
 import type { AliasEntry } from "@/lib/catalogMatch/catalogMatcher";
 import { aliasKey } from "@/lib/catalogMatch/matchTokens";
+import { listLiveItems } from "@/lib/data/catalogItems";
 import { db, schema } from "@/lib/db";
 import { newId } from "@/lib/utils";
 
@@ -18,13 +19,6 @@ export async function listLiveAliases(userId: string): Promise<AliasEntry[]> {
     .where(and(eq(catalog_aliases.user_id, userId), eq(catalog_items.archived, false)));
 }
 
-async function liveItems(userId: string) {
-  return db
-    .select({ id: catalog_items.id, name: catalog_items.name, place: catalog_items.place })
-    .from(catalog_items)
-    .where(and(eq(catalog_items.user_id, userId), eq(catalog_items.archived, false)));
-}
-
 export type AliasOutcome = { saved: true; alias: string } | { saved: false; reason: AliasRejection };
 
 export async function saveGuardedAlias(
@@ -33,7 +27,7 @@ export async function saveGuardedAlias(
   term: string,
   source: AliasSource,
 ): Promise<AliasOutcome> {
-  const rejection = aliasRejection(term, itemId, await liveItems(userId), source);
+  const rejection = aliasRejection(term, itemId, await listLiveItems(userId), source);
   if (rejection) return { saved: false, reason: rejection };
   const alias = aliasKey(term);
   const now = new Date();

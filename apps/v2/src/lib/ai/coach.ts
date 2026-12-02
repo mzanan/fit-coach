@@ -19,7 +19,7 @@ import {
   unloggedNotice,
 } from "@/lib/ai/coachReplyText";
 import { bufferedOnEvent, watchForStop } from "@/lib/ai/coachStreamControl";
-import { learnedFacts, memoryReceipts, writeReceipts, type MemoryWrite } from "@/lib/ai/coachReceipts";
+import { combinedReceipts, learnedFacts, type MemoryWrite } from "@/lib/ai/coachReceipts";
 import { offCatalogWarning } from "@/lib/ai/coachSuggestionGate";
 import { withCoachLedger } from "@/lib/ai/coachLedger";
 import {
@@ -313,9 +313,7 @@ async function toolReply(
       signal,
     });
     const learned = learnedFacts(memoryWrites);
-    const receipts = [writeReceipts(writeOutputs), memoryReceipts(memoryWrites)]
-      .filter(Boolean)
-      .join("\n");
+    const receipts = combinedReceipts(writeOutputs, memoryWrites);
     const daySummary = writeOutputs.some(
       (output) => output.logged && MEAL_WRITE_TOOLS.has(output.toolName),
     )
@@ -444,9 +442,7 @@ async function toolReply(
       generated: false,
     };
   } catch (error) {
-    const saved = [writeReceipts(savedWrites), memoryReceipts(memoryWrites)]
-      .filter(Boolean)
-      .join("\n");
+    const saved = combinedReceipts(savedWrites, memoryWrites);
     const failure = providerFailure(ref, userId, error, signal);
     if (!saved) return failure;
     return {

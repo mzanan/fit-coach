@@ -62,3 +62,25 @@ export async function deleteCatalogItem(userId: string, id: string): Promise<boo
     .returning({ id: catalog_items.id });
   return deleted.length > 0;
 }
+
+export async function findLiveItem(userId: string, itemId: string) {
+  const [item] = await db
+    .select()
+    .from(catalog_items)
+    .where(
+      and(
+        eq(catalog_items.id, itemId),
+        eq(catalog_items.user_id, userId),
+        eq(catalog_items.archived, false),
+      ),
+    )
+    .limit(1);
+  return item ?? null;
+}
+
+export async function listLiveItems(userId: string) {
+  return db
+    .select({ id: catalog_items.id, name: catalog_items.name, place: catalog_items.place })
+    .from(catalog_items)
+    .where(and(eq(catalog_items.user_id, userId), eq(catalog_items.archived, false)));
+}
