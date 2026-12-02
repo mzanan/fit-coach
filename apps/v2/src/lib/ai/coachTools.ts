@@ -951,7 +951,7 @@ export function buildCoachTools(
     ...readTools,
     log_meal: tool({
       description:
-        "Log a meal the user has eaten, using an item from their catalog. Only call this when the user asks for it. Pass the `id` and the exact `name` of a catalog item a previous search returned: the app resolves the macros itself from that item, so never pass macro numbers. Use `portions` when they ate more or less than one serving. This writes immediately, with no confirmation step: call it only when the user actually asked for the meal to be logged. When several catalog items differ only in size, use any of them and scale `portions` to the amount the user ate.",
+        "Log a meal the user has eaten, using an item from their catalog. Only call this when the user asks for it, or reports the meal in the same message as other things to log (that message is the request). Pass the `id` and the exact `name` of a catalog item a previous search returned: the app resolves the macros itself from that item, so never pass macro numbers. Use `portions` when they ate more or less than one serving. This writes immediately, with no confirmation step: call it only for a meal the user asked to log or reported together with other logs. When several catalog items differ only in size, use any of them and scale `portions` to the amount the user ate.",
       inputSchema: z.object({
         item_id: z.string().min(1).describe("id of the catalog item, from search_catalog"),
         item_name: z.string().min(1).describe("exact name of that same catalog item"),
