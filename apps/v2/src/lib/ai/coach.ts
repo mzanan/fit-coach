@@ -11,6 +11,7 @@ import {
   aiErrorReply,
   latestTurn,
   deterministicReply,
+  failedAfterWriteReply,
   leadWith,
   NO_TOOLS_NOTICE,
   providerErrorDetail,
@@ -46,6 +47,7 @@ import {
   chat,
   chatToolsStream,
   type CoachEvent,
+  type WriteOutput,
 } from "@/lib/ai/provider";
 import {
   COACH_MAX_TURNS_PER_HOUR,
@@ -274,6 +276,8 @@ async function toolReply(
 ): Promise<CoachResult> {
   const allowWrite = await canWriteMeals(ref);
   const memoryWrites: MemoryWrite[] = [];
+  const savedWrites: WriteOutput[] = [];
+  let streamedText = "";
   const setup = await toolSetup(ref, userId, profile, history, allowWrite, question, signal);
 
   try {
@@ -301,7 +305,11 @@ async function toolReply(
       ),
       approvalFor: CARD_WRITE_TOOLS,
       writeTools: WRITE_TOOLS,
-      onEvent: onEvent ?? (() => {}),
+      onEvent: (event) => {
+        if (event.type === "delta") streamedText += event.text;
+        onEvent?.(event);
+      },
+      onWriteOutput: (output) => savedWrites.push(output),
       signal,
     });
     const learned = learnedFacts(memoryWrites);
@@ -436,7 +444,22 @@ async function toolReply(
       generated: false,
     };
   } catch (error) {
-    return providerFailure(ref, userId, error, signal);
+    const saved = [writeReceipts(savedWrites), memoryReceipts(memoryWrites)]
+      .filter(Boolean)
+      .join("\n");
+    const failure = providerFailure(ref, userId, error, signal);
+    if (!saved) return failure;
+    return {
+      status: "answered",
+      text: leadWith(
+        saved,
+        streamedText.trim() ? streamedText : failedAfterWriteReply(),
+      ),
+      generated: false,
+      learned: learnedFacts(memoryWrites),
+      receipts: saved,
+      undoable: true,
+    };
   }
 }
 
