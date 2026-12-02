@@ -7,14 +7,13 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 
 import {
-  findLiveItem,
   insertEstimatedMeal,
   insertResolvedMeal,
   resolveCatalogMeal,
   sizeVariantsOf,
-  MAX_PORTIONS,
   type ResolveFailure,
 } from "@/lib/catalogMeal";
+import { findLiveItem } from "@/lib/data/catalogItems";
 import { searchCatalog } from "@/lib/ai/coachCatalogSearch";
 import { previewFailure } from "@/lib/ai/coachReplyText";
 import { getLatestMeasurement, saveMeasurement } from "@/lib/data/bodyMeasurements";
@@ -37,6 +36,7 @@ import { runMemoryCommand } from "@/lib/memory/memoryCommands";
 import { memoryCities } from "@/lib/memory/memoryIndex";
 import { canonicalCity, locationSlug, ruleKey } from "@/lib/userMemory";
 import {
+  MAX_PORTIONS,
   CLOSE_DAY_TOOL,
   COMPANY_OPTIONS,
   FATIGUE_SCORE_MAX,

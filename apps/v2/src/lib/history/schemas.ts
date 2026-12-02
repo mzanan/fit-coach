@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MEAL_CATEGORIES } from "@/lib/constants";
+import { MAX_PORTIONS, MEAL_CATEGORIES } from "@/lib/constants";
 import { targetsSchema } from "@/lib/targets";
 import { alcoholGrams, calendarDay, fatQuality, workoutExerciseInput } from "@/lib/validation";
 
@@ -148,7 +148,7 @@ export const updateMealInput = z.object({
     .optional()
     .describe("switch the meal to this catalog item, from search_catalog, when the user says the logged food was the wrong one; the app takes the name and macros from the item, so pass no name, scale or macros with it"),
   item_name: z.string().trim().min(1).max(200).optional().describe("exact name of that same catalog item; required with catalog_item_id"),
-  portions: z.number().positive().max(10).optional().describe("servings of that catalog item, 1 unless the user says otherwise"),
+  portions: z.number().positive().max(MAX_PORTIONS).optional().describe("servings of that catalog item, 1 unless the user says otherwise"),
   user_term: z
     .string()
     .trim()

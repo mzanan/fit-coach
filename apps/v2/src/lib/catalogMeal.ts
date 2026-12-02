@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, eq } from "drizzle-orm";
 
+import { MAX_PORTIONS } from "@/lib/constants";
+import { findLiveItem } from "@/lib/data/catalogItems";
 import { db, schema } from "@/lib/db";
 import { hasMacros, kcalOf } from "@/lib/macros";
 import { matchesAllTerms, normalizeSearch, sameItemName } from "@/lib/search";
@@ -9,8 +11,6 @@ import { scaledSizeName, sizeVariantKey } from "@/lib/sizeName";
 import { newId, round } from "@/lib/utils";
 
 const { meals, catalog_items } = schema;
-
-export const MAX_PORTIONS = 10;
 
 export interface ResolvedMeal {
   catalog_item_id: string;
@@ -58,21 +58,6 @@ async function findUniqueByName(
     (row) => hasMacros(row) && confidentNameMatch(itemName, row.name),
   );
   return matches.length === 1 ? matches[0] : null;
-}
-
-export async function findLiveItem(userId: string, itemId: string) {
-  const [item] = await db
-    .select()
-    .from(catalog_items)
-    .where(
-      and(
-        eq(catalog_items.id, itemId),
-        eq(catalog_items.user_id, userId),
-        eq(catalog_items.archived, false),
-      ),
-    )
-    .limit(1);
-  return item ?? null;
 }
 
 export interface ResolveInput {

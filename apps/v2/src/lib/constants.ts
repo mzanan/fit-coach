@@ -359,3 +359,5 @@ export const MEMORY_WRITE_RETRIES = 3;
 export const MEMORY_COMMANDS = ["view", "create", "str_replace", "insert", "delete", "rename"] as const;
 export const READ_TOOL_PREFIXES = ["get_", "search_", "suggest_", "check_"] as const;
 export const WRITE_HISTORY_DAYS = 180;
+
+export const MAX_PORTIONS = 10;

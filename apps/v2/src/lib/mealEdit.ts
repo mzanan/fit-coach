@@ -1,3 +1,4 @@
+import type { ResolvedMeal } from "@/lib/catalogMeal";
 import type { Meal } from "@/lib/db/schema";
 import { sameItemName } from "@/lib/search";
 
@@ -31,16 +32,7 @@ export interface CatalogSwitchInput extends MealEditInput {
   item_name?: string;
 }
 
-export interface SwitchTarget {
-  catalog_item_id: string;
-  name: string;
-  place: string | null;
-  protein_g: number;
-  fat_g: number;
-  carbs_g: number;
-  alcohol_g: number;
-  fat_quality: string | null;
-}
+export type SwitchTarget = Omit<ResolvedMeal, "portions" | "kcal">;
 
 const MACRO_KEYS = ["protein_g", "fat_g", "carbs_g", "alcohol_g"] as const;
 

@@ -155,6 +155,10 @@ export function memoryReceipts(writes: MemoryWrite[]): string {
     .join("\n");
 }
 
+export function combinedReceipts(outputs: WriteOutput[], writes: MemoryWrite[]): string {
+  return [writeReceipts(outputs), memoryReceipts(writes)].filter(Boolean).join("\n");
+}
+
 export function learnedFacts(writes: MemoryWrite[]): string[] {
   return writes.flatMap((write) => (write.kind === "memory" && write.learned ? [write.learned] : []));
 }
