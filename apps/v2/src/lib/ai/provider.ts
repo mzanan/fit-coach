@@ -253,7 +253,7 @@ async function continueStreamedText(
   bookkeeping?: {
     writes: Set<string>;
     toolLog: string[];
-    writeOutputs: WriteOutput[];
+    recordWrite: (output: WriteOutput) => void;
     approvals: ApprovalRequest[];
     toolApproval: ReturnType<typeof toolApprovalFor>;
   },
@@ -297,14 +297,7 @@ async function continueStreamedText(
         });
       } else if (part.type === "tool-result" && bookkeeping) {
         if (bookkeeping.writes.has(part.toolName)) {
-          const output = part.output as { logged?: unknown; error?: unknown };
-          bookkeeping.writeOutputs.push({
-            toolCallId: part.toolCallId,
-            toolName: part.toolName,
-            logged: output?.logged === true,
-            error: typeof output?.error === "string" ? output.error : undefined,
-            output: part.output,
-          });
+          bookkeeping.recordWrite(writeOutputOf(part));
         }
         bookkeeping.toolLog.push(
           `${part.toolName}(${JSON.stringify(part.input)}) -> ${JSON.stringify(part.output).slice(0, 400)}`,
@@ -354,6 +347,21 @@ export interface WriteOutput {
   output?: unknown;
 }
 
+function writeOutputOf(part: {
+  toolCallId: string;
+  toolName: string;
+  output: unknown;
+}): WriteOutput {
+  const output = part.output as { logged?: unknown; error?: unknown } | undefined;
+  return {
+    toolCallId: part.toolCallId,
+    toolName: part.toolName,
+    logged: output?.logged === true,
+    error: typeof output?.error === "string" ? output.error : undefined,
+    output: part.output,
+  };
+}
+
 export interface ToolStreamResult {
   text: string;
   toolLog: string[];
@@ -375,6 +383,7 @@ export interface ToolStreamOptions {
   maxSteps?: number;
   maxTokens?: number;
   onEvent: (event: CoachEvent) => void;
+  onWriteOutput?: (output: WriteOutput) => void;
   signal?: AbortSignal;
 }
 
@@ -481,6 +490,10 @@ export async function chatToolsStream(
   const toolLog: string[] = [];
   const approvals: ApprovalRequest[] = [];
   const writeOutputs: WriteOutput[] = [];
+  const recordWrite = (output: WriteOutput) => {
+    writeOutputs.push(output);
+    options.onWriteOutput?.(output);
+  };
   const usageTotals: UsageTotals = {};
   const writeCalls = new Set<string>();
   const deniedCalls = new Set<string>();
@@ -521,16 +534,7 @@ export async function chatToolsStream(
     } else if (part.type === "tool-approval-response" && !part.approved) {
       deniedCalls.add(part.toolCall.toolCallId);
     } else if (part.type === "tool-result") {
-      if (writes.has(part.toolName)) {
-        const output = part.output as { logged?: unknown; error?: unknown };
-        writeOutputs.push({
-          toolCallId: part.toolCallId,
-          toolName: part.toolName,
-          logged: output?.logged === true,
-          error: typeof output?.error === "string" ? output.error : undefined,
-          output: part.output,
-        });
-      }
+      if (writes.has(part.toolName)) recordWrite(writeOutputOf(part));
       toolLog.push(
         `${part.toolName}(${JSON.stringify(part.input)}) -> ${JSON.stringify(part.output).slice(0, 400)}`,
       );
@@ -578,7 +582,7 @@ export async function chatToolsStream(
       options.onEvent,
       options.tools,
       usageTotals,
-      { writes, toolLog, writeOutputs, approvals, toolApproval },
+      { writes, toolLog, recordWrite, approvals, toolApproval },
     );
     text += continued.text;
     messages = [...messages, ...continued.newMessages];

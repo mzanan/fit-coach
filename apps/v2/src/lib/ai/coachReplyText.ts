@@ -11,6 +11,10 @@ export function aiErrorReply(): string {
   return "The coach could not reach your AI model. Nothing was read or written. Check your key and model in Settings > AI, or try again.";
 }
 
+export function failedAfterWriteReply(): string {
+  return "Only the lines above were saved: the AI model failed before it could answer. Ask again for the rest.";
+}
+
 const MODEL_UNAVAILABLE =
   /\bmodel\b[\s\S]{0,40}(not found|not granted|does not exist|unknown|not available|unavailable|not supported)|\b(unknown|invalid|unsupported) model\b/i;
 const KEY_REJECTED = /api[ _-]?key|unauthori[sz]ed|authentication|invalid[ _]key/i;
