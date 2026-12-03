@@ -12,7 +12,7 @@ import {
   type AiProvider,
   type KeyedProvider,
 } from "@/lib/ai/options";
-import { isWriteBlocked } from "@/lib/ai/writeGate";
+import { canLogMeals } from "@/lib/ai/writeGate";
 import {
   activateProviderAction,
   listProviderModelsAction,
@@ -96,35 +96,19 @@ export function useAiSettings(
     );
   }, [models, search]);
 
-  const { ordered, firstOtherIndex, writableCount } = useMemo(() => {
-    function pinSelectedFirst(list: ModelInfo[]): ModelInfo[] {
-      const index = selected
-        ? list.findIndex((model) => model.id === selected)
-        : -1;
-      if (index <= 0) return list;
-      const copy = [...list];
-      const [current] = copy.splice(index, 1);
-      return [current, ...copy];
-    }
-
-    const writable = pinSelectedFirst(
-      filtered.filter((model) => model.tools && !isWriteBlocked(model.id)),
-    );
-    const other = pinSelectedFirst(
-      filtered.filter((model) => !model.tools || isWriteBlocked(model.id)),
-    );
-    return {
-      ordered: [...writable, ...other],
-      firstOtherIndex: writable.length,
-      writableCount: writable.length,
-    };
+  const ordered = useMemo(() => {
+    const usable = filtered.filter(canLogMeals);
+    const index = selected
+      ? usable.findIndex((model) => model.id === selected)
+      : -1;
+    if (index <= 0) return usable;
+    const copy = [...usable];
+    const [current] = copy.splice(index, 1);
+    return [current, ...copy];
   }, [filtered, selected]);
 
   const visible = ordered.slice(0, VISIBLE_LIMIT);
   const hiddenCount = ordered.length - visible.length;
-  const writableLabelAt = writableCount > 0 ? 0 : null;
-  const writableDividerAt =
-    writableCount > 0 && firstOtherIndex < visible.length ? firstOtherIndex : null;
   const listFailed =
     isKeyedProvider(provider) && Boolean(saved) && keyed[provider].failed;
   const needsKeyToList =
@@ -134,6 +118,7 @@ export function useAiSettings(
     typedModels === null;
   const canSave = Boolean(apiKey.trim() && selected);
   const selectedModel = models.find((model) => model.id === selected) ?? null;
+  const selectedUnusable = Boolean(selectedModel && !canLogMeals(selectedModel));
 
   function switchProvider(next: string) {
     if (next === provider) return;
@@ -226,14 +211,13 @@ export function useAiSettings(
     setApiKey,
     selected,
     selectedModel,
+    selectedUnusable,
     search,
     setSearch,
     confirmOpen,
     setConfirmOpen,
     visible,
     hiddenCount,
-    writableLabelAt,
-    writableDividerAt,
     needsKeyToList,
     listFailed,
     loadModels,
