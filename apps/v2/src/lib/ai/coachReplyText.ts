@@ -126,8 +126,8 @@ export function unloggedNotice(
   return NOTHING_LOGGED;
 }
 
-export const NO_TOOLS_NOTICE =
-  "Heads up: this model cannot use the app's tools here, so the coach is answering from a fixed snapshot of your day. It cannot log anything or look anything else up. Switch to a model with the Tools badge in Settings > AI.";
+export const NO_TOOLS_REPLY =
+  "Your AI model cannot use the app's tools, so the coach cannot log or read anything with it. Pick another model in Settings > AI.";
 
 export function leadWith(notice: string, text: string): string {
   return notice ? `${notice}\n\n${text}` : text;

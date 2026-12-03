@@ -14,7 +14,7 @@ const KIND_LABEL: Record<AiEvent["kind"], string> = {
   exchange: "Model call",
   fact_extraction_failed: "Fact extraction failed",
   write_claimed_not_run: "Claimed a write it never ran",
-  tools_unavailable: "Answered without tools",
+  tools_unavailable: "Model without tools",
   tool_gate: "Tool gate stepped in",
   provider_error: "Provider error",
 };

@@ -27,12 +27,14 @@ import {
 } from "@/lib/ai/options";
 import { FETCH_TIMEOUT_MS } from "@/lib/constants";
 import { requireUser } from "@/lib/session";
+import { canLogMeals } from "@/lib/ai/writeGate";
 
 export interface AiActionResult {
   error?: string;
 }
 
 const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
+const NO_TOOLS_MODEL_ERROR = "This model cannot log meals. Pick one from the list.";
 
 const providerSchema = z.enum(AI_PROVIDERS);
 
@@ -65,7 +67,8 @@ async function openrouterKeyError(apiKey: string): Promise<string | null> {
 async function openrouterModelError(model: string): Promise<string | null> {
   try {
     const info = await getModelInfo(model);
-    return info ? null : "Unknown model. Pick one from the list.";
+    if (!info) return "Unknown model. Pick one from the list.";
+    return canLogMeals(info) ? null : NO_TOOLS_MODEL_ERROR;
   } catch {
     return "Could not load the model list from OpenRouter. Try again.";
   }
@@ -88,8 +91,10 @@ async function keyedProviderError(
   if (result.status === "error") {
     return `Could not reach ${label} to validate the key. Try again.`;
   }
-  if (model && !result.models.some((entry) => entry.id === model)) {
-    return `Unknown ${label} model. Pick one from the list.`;
+  if (model) {
+    const entry = result.models.find((candidate) => candidate.id === model);
+    if (!entry) return `Unknown ${label} model. Pick one from the list.`;
+    if (!canLogMeals(entry)) return NO_TOOLS_MODEL_ERROR;
   }
   return null;
 }

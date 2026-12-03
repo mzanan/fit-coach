@@ -13,7 +13,7 @@ import {
   deterministicReply,
   failedAfterWriteReply,
   leadWith,
-  NO_TOOLS_NOTICE,
+  NO_TOOLS_REPLY,
   providerErrorDetail,
   providerErrorReply,
   unloggedNotice,
@@ -76,11 +76,7 @@ import {
   savePendingWrite,
   type PendingPreview,
 } from "@/lib/data/coachPendingWrite";
-import {
-  logAiEvent,
-  logExchange,
-  type UsageTotals,
-} from "@/lib/data/aiEvents";
+import { logAiEvent, logExchange } from "@/lib/data/aiEvents";
 import { dayConfig, todayLogicalDay } from "@/lib/dates";
 import type { Profile } from "@/lib/db/schema";
 import {
@@ -459,75 +455,6 @@ async function toolReply(
   }
 }
 
-async function contextReply(
-  ref: ModelRef,
-  userId: string,
-  profile: Profile,
-  history: CoachMessage[],
-  exchange: ExchangeRef,
-  question?: string,
-  signal?: AbortSignal,
-): Promise<CoachResult> {
-  const [ctx, replyLanguage] = await Promise.all([
-    buildContext(userId, profile, false),
-    detectReplyLanguage(ref, question, history, signal),
-  ]);
-  const parts = await memoryFactsAndRules(userId, profile, ctx.today);
-
-  const turn = latestTurn(question, replyLanguage, profile.chat_language);
-  const userMsg = [
-    ...ctx.lines,
-    question?.trim() ? `User question: ${turn}` : turn,
-  ].join("\n");
-
-  const instructions = [
-    COACH_FRAME + diningRule(profile) + coachingRules(profile),
-    ...parts,
-    REPLY_STYLE,
-  ].join("\n\n");
-
-  try {
-    let usage: UsageTotals = {};
-    const text = await chat(
-      ref,
-      [
-        { role: "system", content: instructions },
-        ...history.map((message) => ({
-          role: message.role,
-          content: message.content,
-        })),
-        { role: "user", content: userMsg },
-      ],
-      600,
-      signal,
-      (totals) => {
-        usage = totals;
-      },
-    );
-    if (text) {
-      after(() =>
-        logExchange(userId, ref, exchange.assistantId, instructions, usage),
-      );
-    }
-    if (text && !signal?.aborted) {
-      after(() =>
-        logAiEvent(userId, "tools_unavailable", {
-          provider: ref.provider,
-          model: ref.model,
-          detail: question?.trim().slice(0, 200),
-        }),
-      );
-    }
-    return {
-      status: "answered",
-      text: text ? leadWith(NO_TOOLS_NOTICE, text) : aiErrorReply(),
-      generated: Boolean(text),
-    };
-  } catch (error) {
-    return providerFailure(ref, userId, error, signal);
-  }
-}
-
 function providerFailure(
   ref: ModelRef,
   userId: string,
@@ -554,6 +481,34 @@ function providerFailure(
 
 const STOPPED_MID_ANSWER = "(stopped before an answer began)";
 
+
+async function replyWithoutModel(
+  userId: string,
+  question: string | undefined,
+  onEvent: ((event: CoachEvent) => void) | undefined,
+  buildText: () => Promise<string>,
+): Promise<CoachResult> {
+  const exchange = await beginExchange(
+    userId,
+    question?.trim() || null,
+    INTERRUPTED_ANSWER,
+  );
+  onEvent?.({
+    type: "started",
+    assistantId: exchange.assistantId,
+    ids: exchange.ids,
+  });
+  try {
+    const text = await buildText();
+    const finalized = await finishExchange(exchange, text, { generated: false });
+    if (!finalized) await updateExchangeContent(exchange, text);
+    return { status: "answered", text, generated: false };
+  } catch (error) {
+    await discardExchange(exchange);
+    throw error;
+  }
+}
+
 export async function coachReply(
   userId: string,
   profile: Profile,
@@ -571,33 +526,9 @@ export async function coachReply(
 
   const ref = await userModelRef(userId);
   if (!ref) {
-    const exchange = await beginExchange(
-      userId,
-      question?.trim() || null,
-      INTERRUPTED_ANSWER,
+    return replyWithoutModel(userId, question, onEvent, async () =>
+      deterministicReply(await buildContext(userId, profile)),
     );
-    onEvent?.({
-      type: "started",
-      assistantId: exchange.assistantId,
-      ids: exchange.ids,
-    });
-    try {
-      const ctx = await buildContext(userId, profile);
-      const text = deterministicReply(ctx);
-      const finalized = await finishExchange(exchange, text, { generated: false });
-      if (!finalized) await updateExchangeContent(exchange, text);
-      return { status: "answered", text, generated: false };
-    } catch (error) {
-      await discardExchange(exchange);
-      throw error;
-    }
-  }
-
-  const history = await getConversation(userId);
-
-  if (summary) {
-    question = await summaryQuestion(ref, profile);
-    onEvent?.({ type: "question", text: question });
   }
 
   let toolPin: string[] | null | undefined = null;
@@ -605,6 +536,22 @@ export async function coachReply(
     toolPin = await toolsRouting(ref);
   } catch {
     toolPin = undefined;
+  }
+  if (toolPin === null) {
+    after(() =>
+      logAiEvent(userId, "tools_unavailable", {
+        provider: ref.provider,
+        model: ref.model,
+      }),
+    );
+    return replyWithoutModel(userId, question, onEvent, async () => NO_TOOLS_REPLY);
+  }
+
+  const history = await getConversation(userId);
+
+  if (summary) {
+    question = await summaryQuestion(ref, profile);
+    onEvent?.({ type: "question", text: question });
   }
 
   const exchange = await beginExchange(
@@ -628,9 +575,7 @@ export async function coachReply(
 
   let result: CoachResult;
   try {
-    result =
-      toolPin !== null
-        ? await toolReply(
+    result = await toolReply(
             ref,
             toolPin,
             userId,
@@ -641,15 +586,6 @@ export async function coachReply(
             wrappedOnEvent,
             controller.signal,
             summary,
-          )
-        : await contextReply(
-            ref,
-            userId,
-            profile,
-            history,
-            exchange,
-            question,
-            controller.signal,
           );
   } catch (error) {
     stopWatch();

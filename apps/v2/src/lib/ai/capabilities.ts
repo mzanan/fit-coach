@@ -121,9 +121,13 @@ const structuredRouteOnly = unstable_cache(
 );
 
 const toolsRouteOnly = unstable_cache(
-  async (model: string): Promise<string[] | null> =>
-    endpointsWithParameter(await fetchEndpoints(model), "tools"),
-  ["openrouter-endpoints-tools"],
+  async (model: string): Promise<string[] | null> => {
+    if (!(await getModelInfo(model))?.tools) return null;
+    const endpoints = await fetchEndpoints(model);
+    if (!endpoints.length) return [];
+    return endpointsWithParameter(endpoints, "tools");
+  },
+  ["openrouter-tools-routing"],
   { revalidate: CACHE_SECONDS },
 );
 
@@ -374,7 +378,9 @@ export async function toolsRouting({
   if (provider === "explabs") {
     return (await explabsModel(apiKey, model))?.tools ? undefined : null;
   }
-  return toolsRouteOnly(model);
+  const tags = await toolsRouteOnly(model);
+  if (tags === null) return null;
+  return tags.length ? tags : undefined;
 }
 
 export async function canStructured(target: ModelTarget): Promise<boolean> {

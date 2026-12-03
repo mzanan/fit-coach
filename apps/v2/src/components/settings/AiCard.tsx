@@ -1,6 +1,5 @@
 "use client";
 
-import { Fragment } from "react";
 import { Check, KeyRound, ListRestart, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
@@ -60,8 +59,6 @@ function ModelRow({
       </span>
       {model.free ? <Pill tone="brand">Free</Pill> : null}
       {model.structured ? <Pill>JSON</Pill> : null}
-      {model.tools ? <Pill>Tools</Pill> : null}
-      {!model.structured && !model.tools ? <Pill>Basic</Pill> : null}
       {active ? <Check className="size-4 shrink-0" strokeWidth={1.5} /> : null}
     </button>
   );
@@ -74,7 +71,6 @@ export function AiCard({
   keyed,
 }: AiCardProps) {
   const ai = useAiSettings(setup, openrouterModels, keyed);
-  const limited = ai.selectedModel && !ai.selectedModel.tools;
   const listFailed =
     ai.listFailed || (ai.provider === "openrouter" && openrouterFailed);
 
@@ -161,23 +157,14 @@ export function AiCard({
             >
               {ai.visible.length ? (
                 <div className="space-y-0.5">
-                  {ai.visible.map((model, index) => (
-                    <Fragment key={model.id}>
-                      {index === ai.writableLabelAt ? (
-                        <p className="eyebrow px-3.5 pt-1 pb-1.5">
-                          Can log meals
-                        </p>
-                      ) : null}
-                      {index === ai.writableDividerAt ? (
-                        <hr className="my-1.5 border-border" />
-                      ) : null}
-                      <ModelRow
-                        model={model}
-                        active={model.id === ai.selected}
-                        disabled={ai.pending}
-                        onPick={() => ai.pick(model.id)}
-                      />
-                    </Fragment>
+                  {ai.visible.map((model) => (
+                    <ModelRow
+                      key={model.id}
+                      model={model}
+                      active={model.id === ai.selected}
+                      disabled={ai.pending}
+                      onPick={() => ai.pick(model.id)}
+                    />
                   ))}
                 </div>
               ) : (
@@ -194,9 +181,9 @@ export function AiCard({
               ) : null}
             </Surface>
             <p className="mt-1.5 text-meta text-muted-foreground">
-              {limited
-                ? `${ai.selectedModel?.id} has no verified tool support here: the coach answers from a fixed snapshot and Markdown import stays off.`
-                : "Tools let the coach query your data. Markdown import needs the JSON badge."}
+              {ai.selectedUnusable
+                ? `${ai.selectedModel?.id} cannot use the app's tools, so the coach stays off. Pick a model from the list.`
+                : "Only models that can log meals are listed. Markdown import needs the JSON badge."}
             </p>
           </>
         )}
