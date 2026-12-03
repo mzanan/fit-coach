@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import { and, desc, eq, lt } from "drizzle-orm";
 
+import { persistedToolLog, type ToolLogEntry } from "@/lib/ai/toolLog";
 import { db, schema } from "@/lib/db";
 import { newId } from "@/lib/utils";
 
@@ -75,8 +76,9 @@ export async function logExchange(
   messageId: string,
   prompt: string,
   usage: UsageTotals,
-  tools: string[] = [],
+  tools: ToolLogEntry[] = [],
 ): Promise<void> {
+  const production = process.env.NODE_ENV === "production";
   const detail: ExchangeDetail = {
     messageId,
     promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 16),
@@ -84,8 +86,8 @@ export async function logExchange(
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
     totalTokens: usage.totalTokens,
-    tools,
-    ...(process.env.NODE_ENV === "production" ? {} : { prompt }),
+    tools: persistedToolLog(tools, { production }),
+    ...(production ? {} : { prompt }),
   };
   await logAiEvent(userId, "exchange", {
     provider: ref.provider,

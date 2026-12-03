@@ -389,7 +389,7 @@ async function toolReply(
             ref,
             userId,
             text,
-            toolLog.some((entry) => entry.startsWith(`${CATALOG_SEARCH_TOOL}(`)),
+            toolLog.some((entry) => entry.name === CATALOG_SEARCH_TOOL),
           )),
       );
       const answer = leadWith(receipts, replayed);

@@ -27,6 +27,7 @@ import {
   COACH_MAX_TOOL_STEPS,
 } from "@/lib/ai/limits";
 import type { ReasoningEffort } from "@/lib/ai/options";
+import { toolLogEntry, toolLogText, type ToolLogEntry } from "@/lib/ai/toolLog";
 import { logAiEvent, type UsageTotals } from "@/lib/data/aiEvents";
 import { textTurns } from "@/lib/ai/historyParts";
 
@@ -252,7 +253,7 @@ async function continueStreamedText(
   totals?: UsageTotals,
   bookkeeping?: {
     writes: Set<string>;
-    toolLog: string[];
+    toolLog: ToolLogEntry[];
     recordWrite: (output: WriteOutput) => void;
     approvals: ApprovalRequest[];
     toolApproval: ReturnType<typeof toolApprovalFor>;
@@ -299,9 +300,7 @@ async function continueStreamedText(
         if (bookkeeping.writes.has(part.toolName)) {
           bookkeeping.recordWrite(writeOutputOf(part));
         }
-        bookkeeping.toolLog.push(
-          `${part.toolName}(${JSON.stringify(part.input)}) -> ${JSON.stringify(part.output).slice(0, 400)}`,
-        );
+        bookkeeping.toolLog.push(toolLogEntry(part.toolName, part.input, part.output));
       } else if (part.type === "finish") {
         sawFinish = true;
         finishReason = part.finishReason;
@@ -364,7 +363,7 @@ function writeOutputOf(part: {
 
 export interface ToolStreamResult {
   text: string;
-  toolLog: string[];
+  toolLog: ToolLogEntry[];
   approvals: ApprovalRequest[];
   messages: ModelMessage[];
   writeAttempted: boolean;
@@ -487,7 +486,7 @@ export async function chatToolsStream(
     abortSignal: options.signal,
   });
 
-  const toolLog: string[] = [];
+  const toolLog: ToolLogEntry[] = [];
   const approvals: ApprovalRequest[] = [];
   const writeOutputs: WriteOutput[] = [];
   const recordWrite = (output: WriteOutput) => {
@@ -535,9 +534,7 @@ export async function chatToolsStream(
       deniedCalls.add(part.toolCall.toolCallId);
     } else if (part.type === "tool-result") {
       if (writes.has(part.toolName)) recordWrite(writeOutputOf(part));
-      toolLog.push(
-        `${part.toolName}(${JSON.stringify(part.input)}) -> ${JSON.stringify(part.output).slice(0, 400)}`,
-      );
+      toolLog.push(toolLogEntry(part.toolName, part.input, part.output));
     } else if (part.type === "reasoning-delta") {
       options.onEvent({ type: "reasoning", text: part.text });
     } else if (part.type === "text-delta") {
@@ -612,7 +609,7 @@ export async function chatToolsStream(
   }
 
   const gathered = toolLog.length
-    ? `Data already read from the app:\n${toolLog.join("\n")}`
+    ? `Data already read from the app:\n${toolLogText(toolLog)}`
     : "No data could be read from the app.";
   const closingInstructions = `${options.instructions}\n\nAnswer the user now from the data below. Do not ask for more data.`;
   const closingMessages: ModelMessage[] = [
