@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SignInButton } from "@clerk/nextjs";
 
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
@@ -11,9 +11,9 @@ export function LandingHeader() {
         <BrandMark href="/" />
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
-          <Button asChild variant="outline">
-            <Link href="/login">Sign in</Link>
-          </Button>
+          <SignInButton mode="modal">
+            <Button variant="outline">Sign in</Button>
+          </SignInButton>
         </div>
       </div>
     </header>

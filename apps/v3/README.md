@@ -12,7 +12,7 @@ Built mobile-first: the core loop is logging a meal from a personal catalog in a
 | ------- | ------------------------------------------------------------------------------------- |
 | App     | Next.js 16 (App Router), React 19, Tailwind v4, Radix primitives                      |
 | Data    | Postgres on Neon (aws-ap-southeast-1) + Drizzle ORM                                   |
-| Auth    | Better Auth: Google OAuth                                                             |
+| Auth    | Clerk (modal sign-in), Convex auth through `ConvexProviderWithClerk`                  |
 | AI      | Vercel AI SDK v7, per-user BYOK across Groq / OpenRouter / Google / Experiential Labs |
 | Hosting | Vercel (`sin1`, colocated with the Neon region)                                       |
 | Analytics | PostHog EU behind a first-party proxy, cookie consent with a cookieless fallback; `?notrack=1` excludes a browser |
@@ -63,10 +63,6 @@ Where a prompt rule proved insufficient, the rule moved into code: the model cho
 A per-user cap of 30 coach turns per rolling hour guards against a stuck loop spending unboundedly; the tool-loop and retry limits are named constants in `src/lib/ai/limits.ts`.
 
 The answer is server-owned, not tied to the request that started it: a refresh or a dropped connection does not kill the generation, its partial text is written to the row every second so a reload picks it up mid-answer, and Stop is its own request (`/api/coach/stop`).
-
-### Claude connector (MCP)
-
-The same database is exposed to Claude as a remote MCP server at `/api/mcp`: Better Auth is the OAuth 2.1 authorization server (`@better-auth/mcp`, client metadata documents, Google login), the user comes from the token, and an email allowlist (`MCP_ALLOWED_EMAILS`) gates access. Claude reads and corrects every record (days, meals, workouts, measurements, scans, plans, routine versions, catalog, rules), keeps memory files about the user (the `memory` tool, one Markdown file per topic under `/memories`, city folders for city-only facts), health events and pending items, and reads the memory index plus the rest at the start of a conversation with `get_coach_memory`.
 
 ### Memory
 

@@ -1,12 +1,12 @@
 import "server-only";
 
-import { headers } from "next/headers";
+import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
 
-import { auth } from "@/lib/auth";
 import { runAsUser } from "@/lib/db/context";
+import { HOME_PATH } from "@/lib/routeAccess";
 
 export interface SessionUser {
   id: string;
@@ -16,19 +16,19 @@ export interface SessionUser {
 }
 
 export const getUser = cache(async (): Promise<SessionUser | null> => {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) return null;
+  const user = await currentUser();
+  if (!user) return null;
   return {
-    id: session.user.id,
-    email: session.user.email,
-    name: session.user.name ?? null,
-    image: session.user.image ?? null,
+    id: user.id,
+    email: user.primaryEmailAddress?.emailAddress ?? "",
+    name: user.fullName,
+    image: user.hasImage ? user.imageUrl : null,
   };
 });
 
 export async function requireUser(): Promise<SessionUser> {
   const user = await getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(HOME_PATH);
   return user;
 }
 

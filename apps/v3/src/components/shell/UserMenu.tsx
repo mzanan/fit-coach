@@ -3,7 +3,6 @@
 import { CalendarDays, LogOut, Settings, UtensilsCrossed } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
@@ -13,8 +12,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/Menu";
-import { authClient } from "@/lib/authClient";
-import { resetAnalytics } from "@/lib/consent";
+import { useSignOut } from "@/hooks/useSignOut";
 
 export function UserMenu({
   email,
@@ -25,19 +23,10 @@ export function UserMenu({
   name: string | null;
   image: string | null;
 }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, signOut } = useSignOut();
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const initial = (name?.trim() || email).charAt(0).toUpperCase();
-
-  async function signOut() {
-    setBusy(true);
-    await authClient.signOut();
-    resetAnalytics();
-    router.replace("/login");
-    router.refresh();
-  }
 
   return (
     <MenuRoot>

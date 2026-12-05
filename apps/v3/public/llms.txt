@@ -14,5 +14,4 @@
 ## Links
 
 - [Home](https://coach.itsmatias.com/)
-- [Sign in](https://coach.itsmatias.com/login)
 - Built by [Matias Zanan](https://itsmatias.com), contact: hello@itsmatias.com

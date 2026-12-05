@@ -24,8 +24,7 @@ Baseline for comparing coach variants. Verified against the code on 2026-11-10.
 
 | Piece | Technology |
 | --- | --- |
-| Users | Better Auth with Google OAuth, gated by `src/proxy.ts` |
-| MCP clients | Better Auth `mcp` plugin as OAuth server, limited to `MCP_ALLOWED_EMAILS` |
+| Users | Clerk (modal sign-in), `clerkMiddleware` in `src/proxy.ts`, Convex auth via `ConvexProviderWithClerk` |
 
 ## AI
 
@@ -46,7 +45,6 @@ Baseline for comparing coach variants. Verified against the code on 2026-11-10.
 
 | Piece | Technology |
 | --- | --- |
-| Remote MCP | `/api/mcp` (`mcp-handler`, `@modelcontextprotocol/server`), used from claude.ai |
 | Analytics | PostHog EU behind the `/relay` proxy, cookie consent with cookieless fallback |
 
 ## Infra

@@ -37,11 +37,8 @@ export const metadata: Metadata = {
 };
 
 export default function LandingPage() {
-  const signupsDisabled = process.env.AUTH_DISABLE_SIGNUPS === "true";
-  const ctaLabel = signupsDisabled ? "Sign in" : "Get started";
-  const meta = signupsDisabled
-    ? "Invite only for now. Existing accounts can sign in."
-    : "Free. Sign in with Google.";
+  const ctaLabel = "Get started";
+  const meta = "Free. Sign in with Google.";
 
   return (
     <>

@@ -1,3 +1,5 @@
+import { SITE_URL } from "./seo";
+
 export const POSTHOG_PROXY_PATH = "/relay";
 export const POSTHOG_UI_HOST = "https://eu.posthog.com";
 
@@ -46,24 +48,25 @@ export function isTrackingDisabled(): boolean {
   }
 }
 
-export async function captureServerEvent(
+const SITE_HOST = new URL(SITE_URL).host;
+
+export async function sendServerEvent(
+  token: string,
   event: string,
   distinctId: string | null,
+  signal?: AbortSignal,
 ) {
-  const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
-  if (!token || process.env.NODE_ENV !== "production") return;
-  const siteUrl = process.env.BETTER_AUTH_URL;
   try {
     await fetch(`${POSTHOG_INGEST_HOST}/i/v0/e/`, {
       method: "POST",
-      signal: AbortSignal.timeout(2000),
+      signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         api_key: token,
         event,
         distinct_id: distinctId ?? crypto.randomUUID(),
         properties: {
-          ...(siteUrl ? { $host: new URL(siteUrl).host } : {}),
+          $host: SITE_HOST,
           ...(distinctId ? {} : { $process_person_profile: false }),
         },
       }),
@@ -71,4 +74,13 @@ export async function captureServerEvent(
   } catch {
     return;
   }
+}
+
+export async function captureServerEvent(
+  event: string,
+  distinctId: string | null,
+) {
+  const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
+  if (!token || process.env.NODE_ENV !== "production") return;
+  await sendServerEvent(token, event, distinctId, AbortSignal.timeout(2000));
 }

@@ -1,9 +1,13 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
 
+import { ConvexClerkProvider } from "@/components/convexAuth/ConvexClerkProvider";
+import { ConvexUserSync } from "@/components/convexAuth/ConvexUserSync";
 import { Providers } from "@/components/providers";
 import { ServiceWorkerRegister } from "@/components/pwa/serviceWorkerRegister";
 
+import { convexUrl } from "@/lib/convexAuth";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 import "./globals.css";
@@ -63,7 +67,12 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col overflow-x-clip">
-        <Providers>{children}</Providers>
+        <ClerkProvider>
+          <ConvexClerkProvider convexUrl={convexUrl()}>
+            <ConvexUserSync />
+            <Providers>{children}</Providers>
+          </ConvexClerkProvider>
+        </ClerkProvider>
         <ServiceWorkerRegister />
       </body>
     </html>

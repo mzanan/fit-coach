@@ -1,51 +1,43 @@
-import { getSessionCookie } from "better-auth/cookies";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { AUTH_COOKIE_PREFIX } from "@/lib/authCookies";
+import {
+  HOME_PATH,
+  LANDING_PATH,
+  redirectsSignedOutVisitor,
+} from "@/lib/routeAccess";
 
-const PUBLIC_PREFIXES = [
-  "/login",
-  "/privacy",
-  "/auth",
-  "/api/auth",
-  "/opengraph-image",
-];
-
-function isPublicPath(pathname: string) {
-  return PUBLIC_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+function urlFor(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  return url;
 }
 
-export async function proxy(request: NextRequest) {
-  const sessionCookie = getSessionCookie(request, {
-    cookiePrefix: AUTH_COOKIE_PREFIX,
-  });
+export default clerkMiddleware(async (auth, request) => {
   const { pathname } = request.nextUrl;
 
-  if (pathname === "/landing") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+  if (pathname === LANDING_PATH) {
+    return NextResponse.redirect(urlFor(request, HOME_PATH));
   }
 
-  if (!sessionCookie && pathname === "/") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/landing";
-    return NextResponse.rewrite(url);
+  const { isAuthenticated } = await auth();
+  if (isAuthenticated) return NextResponse.next();
+
+  if (pathname === HOME_PATH) {
+    return NextResponse.rewrite(urlFor(request, LANDING_PATH));
   }
 
-  if (!sessionCookie && !isPublicPath(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+  if (redirectsSignedOutVisitor(pathname)) {
+    return NextResponse.redirect(urlFor(request, HOME_PATH));
   }
 
   return NextResponse.next();
-}
+});
 
 export const config = {
   matcher: [
-    "/((?!api|relay/|_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|llms.txt|sw.js|\\.well-known/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/(api|trpc)(.*)",
+    "/__clerk/(.*)",
   ],
 };

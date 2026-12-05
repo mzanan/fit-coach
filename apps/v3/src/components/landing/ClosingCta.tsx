@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SignUpButton } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/Button";
 
@@ -22,9 +22,11 @@ export function ClosingCta({
             Set your targets once. The coach picks up your preferences as you
             talk.
           </p>
-          <Button asChild variant="inverse" size="lg" className="mt-block">
-            <Link href="/login">{ctaLabel}</Link>
-          </Button>
+          <SignUpButton mode="modal">
+            <Button variant="inverse" size="lg" className="mt-block">
+              {ctaLabel}
+            </Button>
+          </SignUpButton>
           <p className="mt-3 text-meta text-primary-foreground/70">{meta}</p>
         </div>
       </div>

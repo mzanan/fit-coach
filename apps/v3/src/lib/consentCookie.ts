@@ -7,9 +7,12 @@ export function consentCookie(granted: boolean): string {
   return `${CONSENT_COOKIE}=${value}; path=/; max-age=${CONSENT_MAX_AGE_SECONDS}; samesite=lax; secure`;
 }
 
-export function hasAnalyticsConsent(headers?: Headers | null): boolean {
-  const cookie = headers?.get("cookie") ?? "";
+export function cookieGrantsConsent(cookie: string): boolean {
   return cookie
     .split(";")
     .some((part) => part.trim() === `${CONSENT_COOKIE}=granted`);
+}
+
+export function hasAnalyticsConsent(headers?: Headers | null): boolean {
+  return cookieGrantsConsent(headers?.get("cookie") ?? "");
 }

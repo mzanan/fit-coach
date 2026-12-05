@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SignUpButton } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/Button";
 import { Pill } from "@/components/ui/Pill";
@@ -32,9 +32,9 @@ export function Hero({ ctaLabel, meta }: { ctaLabel: string; meta: string }) {
           </p>
           <div className={`mt-block delay-(--stagger-6) ${RISE}`}>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button asChild size="lg">
-                <Link href="/login">{ctaLabel}</Link>
-              </Button>
+              <SignUpButton mode="modal">
+                <Button size="lg">{ctaLabel}</Button>
+              </SignUpButton>
               <Button asChild variant="ghost" size="lg">
                 <a href="#features">See how it works</a>
               </Button>
