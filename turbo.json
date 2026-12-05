@@ -17,6 +17,7 @@
         "VAPID_*",
         "MCP_ALLOWED_EMAILS",
         "VERCEL_ENV",
+        "NEXT_RUNTIME",
         "NODE_ENV"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env.production.local", ".env.local", ".env.production", ".env"],
