@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { seedNewUser } from "./profiles";
 
 async function requireIdentity(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -41,6 +42,7 @@ export async function upsertCurrentUser(
     });
     const created = await ctx.db.get(userId);
     if (!created) throw new ConvexError("User insert failed");
+    await seedNewUser(ctx, userId);
     await ctx.scheduler.runAfter(0, internal.analytics.capture, {
       event: "signed_up",
       distinctId: analyticsConsent ? identity.subject : null,

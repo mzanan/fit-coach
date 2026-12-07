@@ -72,9 +72,9 @@ describe("user wrappers isolate rows per user", () => {
   it("rejects unauthenticated calls on every wrapper", async () => {
     const { t, probeId } = await setup();
     await expect(t.query(api.users.me, {})).rejects.toThrow(/Sign in required/);
-    await expect(t.mutation(api.users.ensureMe, { analyticsConsent: false })).rejects.toThrow(
-      /Sign in required/,
-    );
+    await expect(
+      t.mutation(api.users.ensureMe, { analyticsConsent: false }),
+    ).rejects.toThrow(/Sign in required/);
     await expect(t.query(api.probe.listMine, {})).rejects.toThrow(
       /Sign in required/,
     );

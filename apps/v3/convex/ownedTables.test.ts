@@ -74,7 +74,10 @@ describe("two users never see each other's rows", () => {
           .query(table)
           .withIndex(index, (q) => q.eq("userId", h.userBId))
           .collect();
-        expect(seenByB.map((row) => row._id)).toEqual([rowB]);
+        const idsSeenByB = seenByB.map((row) => row._id);
+        expect(idsSeenByB).toContain(rowB);
+        expect(idsSeenByB).not.toContain(rowA);
+        expect(seenByB.every((row) => row.userId === h.userBId)).toBe(true);
       });
     },
   );

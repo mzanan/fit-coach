@@ -4,6 +4,7 @@ import { Triggers, type Change } from "convex-helpers/server/triggers";
 import { canonicalJson } from "../../src/lib/canonicalJson";
 import type { DataModel, Doc, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { updateMealCounters } from "./counters";
 import { HISTORY_ROW_MAX_BYTES, serializeJson } from "./jsonSize";
 import type { UserMutationCtx } from "./writeContext";
 
@@ -100,6 +101,10 @@ const triggers = new Triggers<DataModel, UserMutationCtx>();
 for (const table of AUDITED_TABLES) {
   triggers.register(table, recordChange(table));
 }
+
+triggers.register("meals", (ctx, change) =>
+  updateMealCounters(ctx.innerDb, change),
+);
 
 export function withHistory<C extends MutationCtx>(
   ctx: C,

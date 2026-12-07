@@ -16,7 +16,8 @@
     "test": "vitest run && pnpm test:convex",
     "test:convex": "vitest run --config vitest.convex.config.ts",
     "test:db": "DB_TESTS=1 vitest run --config vitest.db.config.ts",
-    "db:backup": "bash scripts/backupDatabase.sh"
+    "db:backup": "bash scripts/backupDatabase.sh",
+    "legacy": "tsx scripts/legacyImport/main.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.114",

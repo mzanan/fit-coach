@@ -25,3 +25,25 @@ export async function requireOwned<T extends OwnedTable>(
   if (!doc) throw new ConvexError("Not found");
   return doc;
 }
+
+export async function getLiveOwned<T extends OwnedTable>(
+  ctx: QueryCtx,
+  id: Id<T>,
+  userId: Id<"users">,
+): Promise<Doc<T> | null> {
+  const doc = await getOwned(ctx, id, userId);
+  if (!doc || (doc as { deletedAt?: number }).deletedAt !== undefined) {
+    return null;
+  }
+  return doc;
+}
+
+export async function requireLiveOwned<T extends OwnedTable>(
+  ctx: QueryCtx,
+  id: Id<T>,
+  userId: Id<"users">,
+): Promise<Doc<T>> {
+  const doc = await getLiveOwned(ctx, id, userId);
+  if (!doc) throw new ConvexError("Not found");
+  return doc;
+}

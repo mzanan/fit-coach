@@ -42,7 +42,11 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["convex/**/*.ts"],
-    ignores: ["convex/functions.ts", "convex/_generated/**"],
+    ignores: [
+      "convex/functions.ts",
+      "convex/legacyImport.ts",
+      "convex/_generated/**",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",

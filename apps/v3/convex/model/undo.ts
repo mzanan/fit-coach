@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { DERIVED_FIELDS } from "./counters";
 import {
   isAuditedTable,
   sameSnapshot,
@@ -52,6 +53,22 @@ function groupByDoc(changes: readonly RecordedChange[]): RecordedChange[][] {
   return [...groups.values()];
 }
 
+const derived: ReadonlySet<string> = new Set(DERIVED_FIELDS);
+
+function stored(snapshot: unknown): Snapshot | null {
+  if (!snapshot || typeof snapshot !== "object") return null;
+  return Object.fromEntries(
+    Object.entries(snapshot).filter(([field]) => !derived.has(field)),
+  );
+}
+
+function derivedOf(snapshot: Snapshot | null): Snapshot {
+  if (!snapshot) return {};
+  return Object.fromEntries(
+    Object.entries(snapshot).filter(([field]) => derived.has(field)),
+  );
+}
+
 function stepFor(
   group: RecordedChange[],
   current: Snapshot | null,
@@ -61,7 +78,7 @@ function stepFor(
   const table = first.table;
   if (!isAuditedTable(table) || first.op === "delete" || last.op === "delete")
     return "unsupported";
-  if (!sameSnapshot(current, last.after)) return "changed";
+  if (!sameSnapshot(stored(current), stored(last.after))) return "changed";
   if (first.op === "insert") {
     return current?.deletedAt === undefined
       ? { kind: "tombstone", table, docId: first.docId }
@@ -71,7 +88,7 @@ function stepFor(
     kind: "restore",
     table,
     docId: first.docId,
-    snapshot: first.before as Snapshot,
+    snapshot: { ...(stored(first.before) ?? {}), ...derivedOf(current) },
   };
 }
 

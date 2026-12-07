@@ -43,3 +43,5 @@ export const internalUserMutation = customMutation(
 );
 
 export const internalSystemAction = rawInternalAction;
+
+export const internalSystemMutation = rawInternalMutation;

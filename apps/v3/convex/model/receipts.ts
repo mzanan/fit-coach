@@ -116,3 +116,31 @@ export async function withReceipt<T>(
     ctx.write.receiptId = outer.receiptId;
   }
 }
+
+export interface WriteOnceCall {
+  idempotencyKey?: string;
+  tool: string;
+  input: unknown;
+  source?: LiveWriteSource;
+}
+
+export async function writeOnce<T>(
+  ctx: UserMutationCtx,
+  call: WriteOnceCall,
+  write: () => Promise<T>,
+  isFailure?: (result: T) => boolean,
+): Promise<T> {
+  if (call.idempotencyKey === undefined) return await write();
+  const outcome = await withReceipt(
+    ctx,
+    {
+      key: call.idempotencyKey,
+      tool: call.tool,
+      input: call.input,
+      source: call.source ?? "coach",
+    },
+    write,
+    isFailure,
+  );
+  return outcome.replayed ? (outcome.receipt as T) : outcome.result;
+}

@@ -145,6 +145,7 @@ export default defineSchema({
     notes: v.optional(v.string()),
     closedAt: v.optional(v.number()),
     mealCount: v.number(),
+    autoMealsPending: v.optional(v.boolean()),
   })
     .index("by_user_day", ["userId", "logicalDay"])
     .index("by_legacyId", ["legacyId"]),
