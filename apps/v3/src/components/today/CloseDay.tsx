@@ -6,7 +6,7 @@ import { NumberField } from "@/components/ui/NumberField";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Surface } from "@/components/ui/Surface";
 import { Textarea } from "@/components/ui/Textarea";
-import type { Day } from "@/lib/db/schema";
+import type { Doc } from "@convex/_generated/dataModel";
 import type { MacroLine } from "@/lib/macros";
 
 export function CloseDay({
@@ -16,7 +16,7 @@ export function CloseDay({
   deviations,
 }: {
   day: string;
-  dayRow: Day | null;
+  dayRow: Doc<"days"> | null;
   weeklyStepsAvg: number | null;
   deviations: MacroLine[];
 }) {

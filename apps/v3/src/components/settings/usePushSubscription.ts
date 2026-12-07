@@ -1,5 +1,7 @@
 "use client";
 
+import { api } from "@convex/_generated/api";
+import { useMutation } from "convex/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
@@ -19,6 +21,8 @@ export function usePushSubscription() {
     getPushSupported,
     () => false,
   );
+  const savePush = useMutation(api.pushSubscriptions.save);
+  const removePush = useMutation(api.pushSubscriptions.remove);
   const [subscribed, setSubscribed] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -49,17 +53,15 @@ export function usePushSubscription() {
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
       const json = subscription.toJSON();
-      const res = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          endpoint: json.endpoint,
-          keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth },
-        }),
-      });
-      if (!res.ok) {
+      try {
+        await savePush({
+          endpoint: subscription.endpoint,
+          p256dh: json.keys?.p256dh ?? "",
+          auth: json.keys?.auth ?? "",
+        });
+      } catch (error) {
         await subscription.unsubscribe();
-        throw new Error(`push subscribe ${res.status}`);
+        throw error;
       }
       setSubscribed(true);
     } catch {
@@ -77,11 +79,7 @@ export function usePushSubscription() {
       if (subscription) {
         const endpoint = subscription.endpoint;
         await subscription.unsubscribe();
-        await fetch("/api/push/subscribe", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ endpoint }),
-        });
+        await removePush({ endpoint });
       }
       setSubscribed(false);
     } catch {

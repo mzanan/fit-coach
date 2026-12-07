@@ -3,7 +3,7 @@ import {
   failedAfterWriteReply,
   leadWith,
 } from "@/lib/ai/coachReplyText";
-import type { PendingPreview } from "@/lib/data/coachPendingWrite";
+import type { PendingPreview } from "@/types/coachPreview";
 import type { MacroLine } from "@/lib/macros";
 
 export interface CoachDaySummary {

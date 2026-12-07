@@ -3,8 +3,8 @@ import { MeasurementHistory } from "@/components/body/Measurements/MeasurementHi
 import { MeasurementsChart } from "@/components/body/Measurements/MeasurementsChart";
 import { ReminderBanner } from "@/components/body/Measurements/ReminderBanner";
 import { SectionHeader } from "@/components/ui/SectionHeader";
-import type { MeasurementEntry } from "@/lib/data/bodyMeasurements";
-import type { ReminderItem } from "@/lib/reminders";
+import type { MeasurementEntry } from "@/types/body";
+import type { ReminderItem } from "@/lib/reminderSchedule";
 
 export function Measurements({
   entries,

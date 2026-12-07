@@ -1,18 +1,17 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useConvex, useMutation, useQuery } from "convex/react";
+import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { unwrap } from "@/lib/actionResult";
-import { commitMdImport } from "@/lib/actions/mdImport";
 import {
   sourcesBytes,
   type ImportedMeal,
   type MdExtraction,
 } from "@/lib/ai/mdExtraction";
+import { convexErrorText } from "@/lib/convexErrorText";
 import { IMPORT_MAX_BYTES, IMPORT_TOO_LARGE } from "@/lib/constants";
 import { uploadImportSource } from "@/lib/importUpload";
 import {
@@ -76,6 +75,7 @@ export function useMdImport() {
   const startRun = useMutation(api.mdImport.start);
   const forgetRun = useMutation(api.mdImport.forget);
   const clearImports = useMutation(api.mdImport.clear);
+  const commitMdImport = useAction(api.mdImportCommit.commit);
 
   const runActive = run?.status === "running";
   const running = sending || runActive;
@@ -318,7 +318,7 @@ export function useMdImport() {
           body_scans: bodyScans.filter((s) => s.include).map(withoutInclude),
           warnings: [],
         };
-        const result = unwrap(await commitMdImport(payload));
+        const result = await commitMdImport({ payload });
         const skipped = result.skippedDuplicates + result.skippedCatalogItems;
         toast.success(
           `Imported ${result.meals} meals, ${result.workouts} workouts, ${result.catalogItems} catalog items, ${result.rules} rules, ${result.bodyScans} body scans${
@@ -330,7 +330,7 @@ export function useMdImport() {
         );
         router.push("/");
       } catch (e) {
-        toast.error(messageOf(e, "Import failed"));
+        toast.error(convexErrorText(e, messageOf(e, "Import failed")));
       }
     });
   }

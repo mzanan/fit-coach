@@ -6,6 +6,7 @@ import type { Targets } from "@/lib/targets";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { firstLive } from "./tombstones";
+import { withKeys } from "./embeddedKeys";
 
 export const PROFILE_DEFAULTS = {
   sex: "male",
@@ -78,16 +79,19 @@ function seedItems(
     archived: false,
     delivery: false,
     dinnerOnly: false,
-    components: (item.components ?? []).map((component, sort) => ({
-      name: component.name,
-      groupName: component.group_name,
-      proteinG: component.protein_g,
-      fatG: component.fat_g,
-      carbsG: component.carbs_g,
-      alcoholG: 0,
-      fatQuality: component.fat_quality,
-      sort,
-    })),
+    components: withKeys(item.components ?? []).map(
+      ({ value: component, key }, sort) => ({
+        key,
+        name: component.name,
+        groupName: component.group_name,
+        proteinG: component.protein_g,
+        fatG: component.fat_g,
+        carbsG: component.carbs_g,
+        alcoholG: 0,
+        fatQuality: component.fat_quality,
+        sort,
+      }),
+    ),
     timesLogged: 0,
   }));
 }

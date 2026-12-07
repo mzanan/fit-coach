@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { isActionFailure, type ActionFailure } from "@/lib/actionResult";
+import { convexErrorText } from "@/lib/convexErrorText";
 
 export function useAction() {
   const [pending, startTransition] = useTransition();
@@ -39,7 +40,10 @@ export function useAction() {
                     })
                     .catch((e: unknown) => {
                       toast.error(
-                        e instanceof Error ? e.message : "Could not undo",
+                        convexErrorText(
+                          e,
+                          e instanceof Error ? e.message : "Could not undo",
+                        ),
                       );
                     });
                 },
@@ -51,7 +55,12 @@ export function useAction() {
         }
         opts?.onDone?.(result);
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Something went wrong");
+        toast.error(
+          convexErrorText(
+            e,
+            e instanceof Error ? e.message : "Something went wrong",
+          ),
+        );
       }
     });
   }

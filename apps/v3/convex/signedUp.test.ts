@@ -69,3 +69,49 @@ describe("signed_up fires once, on the first users row", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("activated fires once, on the first meal", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function logTwoMeals(analyticsConsent: boolean) {
+    const t = convexTest(schema, modules);
+    const asA = t.withIdentity(identity);
+    await asA.mutation(api.users.ensureMe, { analyticsConsent });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    fetchMock.mockClear();
+    for (const name of ["Toast", "Eggs"]) {
+      await asA.mutation(api.meals.addManual, {
+        name,
+        category: "breakfast",
+        day: "2026-03-02",
+        proteinG: 10,
+        fatG: 5,
+        carbsG: 20,
+      });
+    }
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    return sentBodies().filter((body) => body.event === "activated");
+  }
+
+  it("identifies the user with the consent given at sign-in", async () => {
+    const events = await logTwoMeals(true);
+    expect(events).toHaveLength(1);
+    expect(events[0].distinct_id).toBe("user_a");
+  });
+
+  it("stays anonymous without consent", async () => {
+    const events = await logTwoMeals(false);
+    expect(events).toHaveLength(1);
+    expect(events[0].distinct_id).not.toBe("user_a");
+  });
+});

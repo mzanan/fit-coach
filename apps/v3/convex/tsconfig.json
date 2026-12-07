@@ -16,6 +16,6 @@
       "@/*": ["../src/*"]
     }
   },
-  "include": ["./**/*"],
+  "include": ["./**/*", "../src/types/heic-decode.d.ts"],
   "exclude": ["./_generated"]
 }

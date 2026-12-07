@@ -14,7 +14,7 @@ import { RoutineExerciseList } from "@/components/routine/RoutineExerciseList";
 import { useRoutineSlot } from "@/components/routine/useRoutineSlot";
 import { DEFAULT_SPLIT } from "@/lib/constants";
 import { WEEKDAY_LABELS } from "@/lib/dates";
-import type { RoutineExercise, RoutineSlot } from "@/lib/db/schema";
+import type { Doc } from "@convex/_generated/dataModel";
 
 const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((label, value) => ({
   value: String(value),
@@ -23,11 +23,9 @@ const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((label, value) => ({
 
 export function RoutineScreen({
   slots,
-  exercisesByLabel,
   todayWeekday,
 }: {
-  slots: RoutineSlot[];
-  exercisesByLabel: Record<string, RoutineExercise[]>;
+  slots: Doc<"routineSlots">[];
   todayWeekday: number;
 }) {
   const { weekday, setWeekday, slot, pending, saveLabel, removeSlot } =
@@ -49,7 +47,6 @@ export function RoutineScreen({
 
   const trimmedDraft = labelDraft.trim();
   const dirty = trimmedDraft !== "" && trimmedDraft !== (slot?.label ?? "");
-  const exercises = slot ? (exercisesByLabel[slot.label] ?? []) : [];
 
   return (
     <div className="space-y-block">
@@ -103,7 +100,7 @@ export function RoutineScreen({
       </Surface>
 
       {slot ? (
-        <RoutineExerciseList label={slot.label} exercises={exercises} />
+        <RoutineExerciseList key={slot.label} label={slot.label} />
       ) : (
         <EmptyState
           size="sm"

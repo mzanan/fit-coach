@@ -124,10 +124,18 @@ export const ownedFixtures: Fixtures = {
     logicalDay: "2026-12-01",
     exercises: [
       {
+        key: "exercise-1",
         name: "Bench press",
         sort: 0,
         sets: [
-          { setIndex: 1, reps: 8, weight: 60, perSide: false, isPr: false },
+          {
+            key: "set-1",
+            setIndex: 1,
+            reps: 8,
+            weight: 60,
+            perSide: false,
+            isPr: false,
+          },
         ],
       },
     ],

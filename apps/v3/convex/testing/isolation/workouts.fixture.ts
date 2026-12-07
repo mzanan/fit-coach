@@ -3,10 +3,12 @@ import { api } from "../../_generated/api";
 import type { Harness } from "../harness.fixture";
 import type { IsolationCases } from "../isolation.fixture";
 import { session, set } from "../workoutData.fixture";
+import { exerciseKey, setKey } from "../embeddedKeys.fixture";
 
 const DAY = "2026-12-07";
 
-async function workoutOfA({ asA }: Harness) {
+async function workoutOfA(h: Harness) {
+  const { asA } = h;
   const workoutId = await asA.mutation(api.workouts.ensure, {
     day: DAY,
     label: "A",
@@ -14,7 +16,7 @@ async function workoutOfA({ asA }: Harness) {
   await asA.mutation(api.workouts.addExercise, { workoutId, name: "Bench" });
   await asA.mutation(api.workouts.addSet, {
     workoutId,
-    exerciseSort: 0,
+    exerciseKey: await exerciseKey(h, workoutId, 0),
     reps: 8,
     weight: 60,
     perSide: false,
@@ -88,7 +90,7 @@ export const isolationCases: IsolationCases = {
     await expect(
       h.asB.mutation(api.workouts.addSet, {
         workoutId,
-        exerciseSort: 0,
+        exerciseKey: await exerciseKey(h, workoutId, 0),
         reps: 1,
         weight: 1,
         perSide: false,
@@ -101,8 +103,8 @@ export const isolationCases: IsolationCases = {
     await expect(
       h.asB.mutation(api.workouts.toggleSetPr, {
         workoutId,
-        exerciseSort: 0,
-        setIndex: 1,
+        exerciseKey: await exerciseKey(h, workoutId, 0),
+        setKey: await setKey(h, workoutId, 0, 1),
       }),
     ).rejects.toThrow();
     await sameWorkout(h, workoutId);
@@ -112,8 +114,8 @@ export const isolationCases: IsolationCases = {
     await expect(
       h.asB.mutation(api.workouts.deleteSet, {
         workoutId,
-        exerciseSort: 0,
-        setIndex: 1,
+        exerciseKey: await exerciseKey(h, workoutId, 0),
+        setKey: await setKey(h, workoutId, 0, 1),
       }),
     ).rejects.toThrow();
     await sameWorkout(h, workoutId);
@@ -123,7 +125,7 @@ export const isolationCases: IsolationCases = {
     await expect(
       h.asB.mutation(api.workouts.deleteExercise, {
         workoutId,
-        exerciseSort: 0,
+        exerciseKey: await exerciseKey(h, workoutId, 0),
       }),
     ).rejects.toThrow();
     await sameWorkout(h, workoutId);

@@ -1,20 +1,24 @@
 "use client";
 
+import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
+import { useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
-import { addSet } from "@/lib/actions/workouts";
-import type { WorkoutSet } from "@/lib/db/schema";
 import { prefillFrom } from "@/lib/setPrefill";
 import type { HistorySet } from "@/lib/workoutHistory";
+import type { WorkoutSetViewData } from "@/lib/workoutView";
 import { useAction } from "@/hooks/useAction";
 
 export function useAddSet({
-  exerciseId,
+  workoutId,
+  exerciseKey,
   lastCurrentSet,
   lastSessionTop,
 }: {
-  exerciseId: string;
-  lastCurrentSet: WorkoutSet | null;
+  workoutId: Id<"workouts">;
+  exerciseKey: string;
+  lastCurrentSet: WorkoutSetViewData | null;
   lastSessionTop: HistorySet | null;
 }) {
   const [initial] = useState(() => prefillFrom(lastCurrentSet, lastSessionTop));
@@ -22,30 +26,32 @@ export function useAddSet({
   const [weight, setWeight] = useState(initial.weight);
   const [perSide, setPerSide] = useState(initial.perSide);
   const { pending, run } = useAction();
+  const addSet = useMutation(api.workouts.addSet);
 
   const latest = useRef({ lastCurrentSet, lastSessionTop });
   useEffect(() => {
     latest.current = { lastCurrentSet, lastSessionTop };
   });
-  const lastCurrentSetId = lastCurrentSet?.id ?? null;
+  const lastCurrentSetKey = lastCurrentSet?.key ?? null;
 
   useEffect(() => {
-    if (!lastCurrentSetId) return;
+    if (!lastCurrentSetKey) return;
     const filled = prefillFrom(latest.current.lastCurrentSet, latest.current.lastSessionTop);
     setReps(filled.reps);
     setWeight(filled.weight);
     setPerSide(filled.perSide);
-  }, [lastCurrentSetId]);
+  }, [lastCurrentSetKey]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (reps.trim() === "" && weight.trim() === "") return;
     run(() =>
       addSet({
-        exerciseId,
+        workoutId,
+        exerciseKey,
         reps: reps === "" ? null : Number(reps),
         weight: weight === "" ? null : Number(weight),
-        per_side: perSide,
+        perSide,
       }),
     );
   }

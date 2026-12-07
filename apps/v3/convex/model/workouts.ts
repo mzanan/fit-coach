@@ -9,6 +9,7 @@ import type { QueryCtx } from "../_generated/server";
 import type { ExerciseResolver } from "./exerciseCatalog";
 import { firstLive, isLive } from "./tombstones";
 import type { UserMutationCtx } from "./writeContext";
+import { withKeys } from "./embeddedKeys";
 
 export const WORKOUT_LOOKBACK = 60;
 export const WORKOUT_HISTORY_NAMES = 24;
@@ -205,12 +206,17 @@ export async function insertWorkoutSession(
   const workout = await ctx.db.get("workouts", created.id);
   if (!workout) throw new ConvexError("Workout not found");
   let sort = nextExerciseSort(workout);
-  const added: WorkoutExercise[] = session.exercises.map((exercise) => ({
+  const added: WorkoutExercise[] = withKeys(
+    session.exercises,
+    workout.exercises.map((exercise) => exercise.key),
+  ).map(({ value: exercise, key }) => ({
+    key,
     name: exercise.name,
     sort: sort++,
     notes: exercise.notes ?? undefined,
     exerciseCatalogId: exercise.catalogId ?? undefined,
-    sets: exercise.sets.map((set, index) => ({
+    sets: withKeys(exercise.sets).map(({ value: set, key: setKey }, index) => ({
+      key: setKey,
       setIndex: index + 1,
       reps: set.reps ?? undefined,
       weight: set.weight ?? undefined,
@@ -332,10 +338,10 @@ export async function workoutHistory(
 
 export function findExercise(
   workout: WorkoutDoc,
-  exerciseSort: number,
+  exerciseKey: string,
 ): WorkoutExercise {
   const exercise = workout.exercises.find(
-    (candidate) => candidate.sort === exerciseSort,
+    (candidate) => candidate.key === exerciseKey,
   );
   if (!exercise) throw new ConvexError("Not found");
   return exercise;
@@ -343,11 +349,11 @@ export function findExercise(
 
 export function replaceExercise(
   workout: WorkoutDoc,
-  exerciseSort: number,
+  exerciseKey: string,
   update: (exercise: WorkoutExercise) => WorkoutExercise | null,
 ): WorkoutExercise[] {
   return workout.exercises.flatMap((exercise) => {
-    if (exercise.sort !== exerciseSort) return [exercise];
+    if (exercise.key !== exerciseKey) return [exercise];
     const next = update(exercise);
     return next ? [next] : [];
   });

@@ -10,29 +10,21 @@ import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { RoutineExerciseForm } from "@/components/routine/RoutineExerciseForm";
 import { RoutineExerciseRow } from "@/components/routine/RoutineExerciseRow";
 import { useRoutineExercises } from "@/components/routine/useRoutineExercises";
-import type { RoutineExercise } from "@/lib/db/schema";
+import { Skeleton } from "@/components/ui/Skeleton";
+import type { Doc } from "@convex/_generated/dataModel";
 
-export function RoutineExerciseList({
-  label,
-  exercises,
-}: {
-  label: string;
-  exercises: RoutineExercise[];
-}) {
-  const { sorted, pending, save, remove, move } = useRoutineExercises(
-    label,
-    exercises,
-  );
+export function RoutineExerciseList({ label }: { label: string }) {
+  const { sorted, pending, save, remove, move } = useRoutineExercises(label);
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<RoutineExercise | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<RoutineExercise | null>(null);
+  const [editing, setEditing] = useState<Doc<"routineExercises"> | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Doc<"routineExercises"> | null>(null);
 
   function openAdd() {
     setEditing(null);
     setFormOpen(true);
   }
 
-  function openEdit(exercise: RoutineExercise) {
+  function openEdit(exercise: Doc<"routineExercises">) {
     setEditing(exercise);
     setFormOpen(true);
   }
@@ -41,7 +33,9 @@ export function RoutineExerciseList({
     <div className="space-y-tight">
       <p className="eyebrow px-1">{label} exercises</p>
 
-      {sorted.length === 0 ? (
+      {sorted === undefined ? (
+        <Skeleton className="h-16 w-full rounded-xl" />
+      ) : sorted.length === 0 ? (
         <EmptyState
           size="sm"
           title="No exercises yet"
@@ -51,12 +45,12 @@ export function RoutineExerciseList({
         <div className="space-y-1.5">
           {sorted.map((exercise, i) => (
             <RoutineExerciseRow
-              key={exercise.id}
+              key={exercise._id}
               exercise={exercise}
               isFirst={i === 0}
               isLast={i === sorted.length - 1}
               onEdit={() => openEdit(exercise)}
-              onMove={(direction) => move(exercise.id, direction)}
+              onMove={(direction) => move(exercise._id, direction)}
               onDelete={() => setDeleteTarget(exercise)}
             />
           ))}
@@ -94,7 +88,7 @@ export function RoutineExerciseList({
         tone="destructive"
         pending={pending}
         onConfirm={() => {
-          if (deleteTarget) remove(deleteTarget.id);
+          if (deleteTarget) remove(deleteTarget._id);
         }}
       />
     </div>

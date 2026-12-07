@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import type { ActionFailure } from "@/lib/actionResult";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/SearchField";
@@ -10,8 +9,9 @@ import { Surface } from "@/components/ui/Surface";
 import { MealPickerRow } from "@/components/today/MealPickerRow";
 import type { PickerItem } from "@/components/today/useAddMeal";
 import { useAddMeal } from "@/components/today/useAddMeal";
-import type { CatalogItemFull } from "@/lib/data/catalog";
-import type { RecentMeal } from "@/lib/data/recentMeals";
+import type { MealAdded } from "@/components/today/useMealMutations";
+import type { ActionFailure } from "@/lib/actionResult";
+import type { Doc } from "@convex/_generated/dataModel";
 
 export function MealPicker({
   catalog,
@@ -22,12 +22,12 @@ export function MealPicker({
   onPicked,
   onManualFallback,
 }: {
-  catalog: CatalogItemFull[];
-  recents: RecentMeal[];
+  catalog: Doc<"catalogItems">[];
+  recents: Doc<"meals">[];
   category: string;
   day: string;
   pending: boolean;
-  onPicked: (action: () => Promise<string | ActionFailure>) => void;
+  onPicked: (action: () => Promise<MealAdded | ActionFailure>) => void;
   onManualFallback: (name: string) => void;
 }) {
   const { query, setQuery, recentItems, catalogItems, isEmpty } = useAddMeal({

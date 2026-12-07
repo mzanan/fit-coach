@@ -1,11 +1,7 @@
-import { InbodyCard } from "@/components/settings/InbodyCard";
+import { InbodySettings } from "@/components/settings/InbodySettings";
 import { Page } from "@/components/ui/Page";
-import { hasVisionAi } from "@/lib/ai/vision";
-import { requireUser } from "@/lib/session";
 
-export default async function ScanSettingsPage() {
-  await requireUser();
-
+export default function ScanSettingsPage() {
   return (
     <Page
       backHref="/settings"
@@ -13,7 +9,7 @@ export default async function ScanSettingsPage() {
       title="InBody scan"
       description="Import a result sheet. The values are read for you."
     >
-      <InbodyCard aiReady={hasVisionAi()} />
+      <InbodySettings />
     </Page>
   );
 }

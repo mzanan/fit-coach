@@ -1,22 +1,19 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
-
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MacroChips } from "@/components/ui/MacroChips";
 import { Pill } from "@/components/ui/Pill";
 import { MealForm } from "@/components/today/MealForm";
-import { deleteMeal, updateMeal } from "@/lib/actions/meals";
-import type { MealDto } from "@/lib/mealDto";
-import { useAction } from "@/hooks/useAction";
+import { useMealRow } from "@/components/today/useMealRow";
+import { macrosOf } from "@/lib/mealFields";
+import type { Doc } from "@convex/_generated/dataModel";
 
-export function MealRow({ meal }: { meal: MealDto }) {
-  const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const { pending, run } = useAction();
+export function MealRow({ meal }: { meal: Doc<"meals"> }) {
+  const { editing, setEditing, confirming, setConfirming, pending, remove, save } =
+    useMealRow(meal._id);
 
   return (
     <div className="flex items-center gap-1 border-b border-border py-1 last:border-b-0">
@@ -28,16 +25,16 @@ export function MealRow({ meal }: { meal: MealDto }) {
       >
         <div className="flex items-center gap-2">
           <span className="truncate text-body font-medium">{meal.name}</span>
-          {meal.fat_quality === "clean" ? (
+          {meal.fatQuality === "clean" ? (
             <Pill tone="muted">Clean</Pill>
-          ) : meal.fat_quality === "oily" ? (
+          ) : meal.fatQuality === "oily" ? (
             <Pill tone="brand">Oily</Pill>
           ) : null}
         </div>
         {meal.place ? (
           <p className="mt-0.5 text-meta text-faint">{meal.place}</p>
         ) : null}
-        <MacroChips macros={meal} className="mt-1.5" />
+        <MacroChips macros={macrosOf(meal)} className="mt-1.5" />
       </button>
       <Button
         variant="danger"
@@ -57,7 +54,7 @@ export function MealRow({ meal }: { meal: MealDto }) {
         confirmLabel="Delete"
         tone="destructive"
         pending={pending}
-        onConfirm={() => run(() => deleteMeal(meal.id))}
+        onConfirm={remove}
       />
 
       <ResponsiveDialog open={editing} onOpenChange={setEditing} title="Edit meal">
@@ -68,26 +65,12 @@ export function MealRow({ meal }: { meal: MealDto }) {
           initial={{
             name: meal.name,
             category: meal.category,
-            fat_quality: meal.fat_quality ?? "",
-            protein_g: meal.protein_g,
-            fat_g: meal.fat_g,
-            carbs_g: meal.carbs_g,
+            fat_quality: meal.fatQuality ?? "",
+            protein_g: meal.proteinG,
+            fat_g: meal.fatG,
+            carbs_g: meal.carbsG,
           }}
-          onSubmit={(v) =>
-            run(
-              () =>
-                updateMeal({
-                  id: meal.id,
-                  name: v.name,
-                  category: v.category,
-                  fat_quality: v.fat_quality || null,
-                  protein_g: v.protein_g,
-                  fat_g: v.fat_g,
-                  carbs_g: v.carbs_g,
-                }),
-              { success: "Meal updated", onDone: () => setEditing(false) },
-            )
-          }
+          onSubmit={save}
         />
       </ResponsiveDialog>
     </div>

@@ -1,6 +1,6 @@
-import type { ResolvedMeal } from "@/lib/catalogMeal";
-import type { Meal } from "@/lib/db/schema";
 import { sameItemName } from "@/lib/search";
+import type { ResolvedMeal } from "@/types/catalogMeal";
+import type { MealRecord } from "@/types/meal";
 
 export interface MealEditInput {
   name?: string;
@@ -14,7 +14,7 @@ export interface MealEditInput {
 
 export type MealPatch = Partial<
   Pick<
-    Meal,
+    MealRecord,
     | "name"
     | "category"
     | "protein_g"
@@ -41,7 +41,7 @@ function scaled(value: number, factor: number): number {
 }
 
 export function mealEditPatch(
-  meal: Meal,
+  meal: MealRecord,
   input: MealEditInput,
 ): { ok: true; patch: MealPatch } | { ok: false; error: string } {
   const macrosGiven = MACRO_KEYS.some((key) => input[key] !== undefined);
@@ -92,7 +92,7 @@ export interface MealRef {
   meal_name: string;
 }
 
-export function mealRefError(meal: Meal | null, ref: MealRef): string | null {
+export function mealRefError(meal: MealRecord | null, ref: MealRef): string | null {
   if (!meal || meal.logical_day !== ref.day) {
     return `No meal with id ${ref.meal_id} on ${ref.day}. Read the day again and use an id from it.`;
   }

@@ -2,7 +2,12 @@ import { ConvexError, v } from "convex/values";
 import { isPushServiceEndpoint } from "@/lib/pushEndpoint";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { userMutation, userQuery } from "./functions";
+import {
+  internalSystemMutation,
+  internalSystemQuery,
+  userMutation,
+  userQuery,
+} from "./functions";
 
 export interface PushSubscriptionView {
   endpoint: string;
@@ -73,5 +78,27 @@ export const listMine = userQuery({
       p256dh,
       auth,
     }));
+  },
+});
+
+export const forUser = internalSystemQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<PushSubscriptionView[]> => {
+    const rows = await ctx.db
+      .query("pushSubscriptions")
+      .withIndex("by_user_endpoint", (q) => q.eq("userId", userId))
+      .collect();
+    return rows
+      .filter((row) => isPushServiceEndpoint(row.endpoint))
+      .map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth }));
+  },
+});
+
+export const dropEndpoint = internalSystemMutation({
+  args: { userId: v.id("users"), endpoint: v.string() },
+  handler: async (ctx, { userId, endpoint }) => {
+    for (const row of await subscriptionsAt(ctx, userId, endpoint)) {
+      await ctx.db.delete("pushSubscriptions", row._id);
+    }
   },
 });

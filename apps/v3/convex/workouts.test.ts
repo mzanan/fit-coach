@@ -3,6 +3,7 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { setup, type Harness } from "./testing/harness.fixture";
 import { seedExercises, session, set } from "./testing/workoutData.fixture";
+import { exerciseKey, setKey } from "./testing/embeddedKeys.fixture";
 
 const DAY = "2026-12-07";
 
@@ -63,14 +64,14 @@ describe("exercises and sets inside a workout", () => {
     });
     await h.asA.mutation(api.workouts.addSet, {
       workoutId,
-      exerciseSort: 0,
+      exerciseKey: await exerciseKey(h, workoutId, 0),
       reps: 8,
       weight: 60,
       perSide: false,
     });
     await h.asA.mutation(api.workouts.addSet, {
       workoutId,
-      exerciseSort: 0,
+      exerciseKey: await exerciseKey(h, workoutId, 0),
       reps: 7,
       weight: 60,
       perSide: false,
@@ -103,14 +104,14 @@ describe("exercises and sets inside a workout", () => {
     await h.asA.mutation(api.workouts.addExercise, { workoutId, name: "Row" });
     await h.asA.mutation(api.workouts.addSet, {
       workoutId,
-      exerciseSort: 1,
+      exerciseKey: await exerciseKey(h, workoutId, 1),
       reps: 10,
       weight: 50,
       perSide: false,
     });
     await h.asA.mutation(api.workouts.addSet, {
       workoutId,
-      exerciseSort: 1,
+      exerciseKey: await exerciseKey(h, workoutId, 1),
       reps: 10,
       weight: 50,
       perSide: false,
@@ -118,20 +119,20 @@ describe("exercises and sets inside a workout", () => {
 
     await h.asA.mutation(api.workouts.toggleSetPr, {
       workoutId,
-      exerciseSort: 1,
-      setIndex: 2,
+      exerciseKey: await exerciseKey(h, workoutId, 1),
+      setKey: await setKey(h, workoutId, 1, 2),
     });
     let doc = await workoutDoc(h, workoutId);
     expect(doc?.exercises[1].sets.map((s) => s.isPr)).toEqual([false, true]);
 
     await h.asA.mutation(api.workouts.deleteSet, {
       workoutId,
-      exerciseSort: 1,
-      setIndex: 1,
+      exerciseKey: await exerciseKey(h, workoutId, 1),
+      setKey: await setKey(h, workoutId, 1, 1),
     });
     await h.asA.mutation(api.workouts.addSet, {
       workoutId,
-      exerciseSort: 1,
+      exerciseKey: await exerciseKey(h, workoutId, 1),
       reps: 9,
       weight: 50,
       perSide: false,
@@ -141,7 +142,7 @@ describe("exercises and sets inside a workout", () => {
 
     await h.asA.mutation(api.workouts.deleteExercise, {
       workoutId,
-      exerciseSort: 0,
+      exerciseKey: await exerciseKey(h, workoutId, 0),
     });
     await h.asA.mutation(api.workouts.addExercise, {
       workoutId,
@@ -156,19 +157,55 @@ describe("exercises and sets inside a workout", () => {
     await expect(
       h.asA.mutation(api.workouts.toggleSetPr, {
         workoutId,
-        exerciseSort: 1,
-        setIndex: 9,
+        exerciseKey: await exerciseKey(h, workoutId, 1),
+        setKey: await setKey(h, workoutId, 1, 9),
       }),
     ).rejects.toThrow("Not found");
     await expect(
       h.asA.mutation(api.workouts.addSet, {
         workoutId,
-        exerciseSort: 7,
+        exerciseKey: await exerciseKey(h, workoutId, 7),
         reps: 1,
         weight: 1,
         perSide: false,
       }),
     ).rejects.toThrow("Not found");
+  });
+
+  it("never lets a stale set key reach a set added after a delete", async () => {
+    const h = await setup();
+    const workoutId = await h.asA.mutation(api.workouts.ensure, { day: DAY });
+    await h.asA.mutation(api.workouts.addExercise, {
+      workoutId,
+      name: "Squat",
+    });
+    const squat = await exerciseKey(h, workoutId, 0);
+    const addSet = () =>
+      h.asA.mutation(api.workouts.addSet, {
+        workoutId,
+        exerciseKey: squat,
+        reps: 5,
+        weight: 100,
+        perSide: false,
+      });
+    await addSet();
+    await addSet();
+    const stale = await setKey(h, workoutId, 0, 2);
+    await h.asA.mutation(api.workouts.deleteSet, {
+      workoutId,
+      exerciseKey: squat,
+      setKey: stale,
+    });
+    await addSet();
+    await expect(
+      h.asA.mutation(api.workouts.toggleSetPr, {
+        workoutId,
+        exerciseKey: squat,
+        setKey: stale,
+      }),
+    ).rejects.toThrow("Not found");
+    const doc = await workoutDoc(h, workoutId);
+    expect(doc?.exercises[0].sets.map((s) => s.isPr)).toEqual([false, false]);
   });
 
   it("rejects out-of-range sets", async () => {
@@ -181,7 +218,7 @@ describe("exercises and sets inside a workout", () => {
     await expect(
       h.asA.mutation(api.workouts.addSet, {
         workoutId,
-        exerciseSort: 0,
+        exerciseKey: await exerciseKey(h, workoutId, 0),
         reps: 8,
         weight: 5000,
         perSide: false,

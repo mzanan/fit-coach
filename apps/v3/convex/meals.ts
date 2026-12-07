@@ -22,6 +22,7 @@ import {
   duplicateMeal,
   duplicateMealCheck,
 } from "@/lib/writeChecks";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { userMutation, userQuery, userWrite } from "./functions";
 import {
@@ -57,12 +58,16 @@ const appMealFields = z.object({
   carbsG: macroNumber,
 });
 
-async function isFirstMeal(ctx: UserMutationCtx): Promise<boolean> {
+async function trackFirstMeal(ctx: UserMutationCtx): Promise<void> {
   const meals = await ctx.db
     .query("meals")
     .withIndex("by_user_created", (q) => q.eq("userId", ctx.user._id))
     .take(2);
-  return meals.length === 1;
+  if (meals.length !== 1) return;
+  await ctx.scheduler.runAfter(0, internal.analytics.capture, {
+    event: "activated",
+    distinctId: ctx.user.analyticsConsent ? ctx.user.clerkId : null,
+  });
 }
 
 async function closedDayNote(
@@ -147,14 +152,15 @@ export const addFromCatalog = userMutation({
       };
     }
     const id = await insertResolvedMeal(ctx, resolved.meal, category, day);
-    return { ok: true as const, id, firstMeal: await isFirstMeal(ctx) };
+    await trackFirstMeal(ctx);
+    return { ok: true as const, id };
   },
 });
 
 export const addComposable = userMutation({
   args: {
     itemId: v.id("catalogItems"),
-    componentIndexes: v.array(v.number()),
+    componentKeys: v.array(v.string()),
     category: v.string(),
     day: v.string(),
     name: v.optional(v.string()),
@@ -163,8 +169,10 @@ export const addComposable = userMutation({
     const day = parseInput(dayString, args.day);
     const category = parseInput(z.string().min(1), args.category);
     const item = await requireLiveOwned(ctx, args.itemId, ctx.user._id);
-    const picked = new Set(args.componentIndexes);
-    const components = item.components.filter((_, index) => picked.has(index));
+    const picked = new Set(args.componentKeys);
+    const components = item.components.filter((component) =>
+      picked.has(component.key),
+    );
     if (!components.length)
       return { ok: false as const, error: "No components selected" };
     const totals = components.reduce(
@@ -185,7 +193,8 @@ export const addComposable = userMutation({
       fatQuality: anyOily(components.map((component) => component.fatQuality)),
       catalogItemId: item._id,
     });
-    return { ok: true as const, id, firstMeal: await isFirstMeal(ctx) };
+    await trackFirstMeal(ctx);
+    return { ok: true as const, id };
   },
 });
 
@@ -215,7 +224,8 @@ export const addManual = userMutation({
       alcoholG: 0,
       fatQuality: fields.fatQuality ?? undefined,
     });
-    return { ok: true as const, id, firstMeal: await isFirstMeal(ctx) };
+    await trackFirstMeal(ctx);
+    return { ok: true as const, id };
   },
 });
 
@@ -262,7 +272,8 @@ export const repeat = userMutation({
       fatQuality: source.fatQuality,
       catalogItemId: source.catalogItemId,
     });
-    return { id, firstMeal: await isFirstMeal(ctx) };
+    await trackFirstMeal(ctx);
+    return { id };
   },
 });
 

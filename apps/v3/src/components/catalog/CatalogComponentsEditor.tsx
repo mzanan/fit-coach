@@ -10,16 +10,22 @@ import {
   CatalogComponentForm,
   type CatalogComponentFormValues,
 } from "@/components/catalog/CatalogComponentForm";
-import {
-  createCatalogComponent,
-  deleteCatalogComponent,
-  updateCatalogComponent,
-} from "@/lib/actions/catalog";
-import type { CatalogComponent } from "@/lib/db/schema";
+import { useCatalogMutations } from "@/components/catalog/useCatalogMutations";
+import { macrosOf } from "@/lib/mealFields";
+import type { Doc, Id } from "@convex/_generated/dataModel";
 import { useAction } from "@/hooks/useAction";
 
-function CatalogComponentRow({ component }: { component: CatalogComponent }) {
+type Component = Doc<"catalogItems">["components"][number];
+
+function CatalogComponentRow({
+  itemId,
+  component,
+}: {
+  itemId: Id<"catalogItems">;
+  component: Component;
+}) {
   const { pending, run } = useAction();
+  const catalog = useCatalogMutations();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -30,25 +36,16 @@ function CatalogComponentRow({ component }: { component: CatalogComponent }) {
         pending={pending}
         initial={{
           name: component.name,
-          group_name: component.group_name as CatalogComponentFormValues["group_name"],
-          fat_quality: component.fat_quality ?? "",
-          protein_g: component.protein_g,
-          fat_g: component.fat_g,
-          carbs_g: component.carbs_g,
+          group_name: component.groupName as CatalogComponentFormValues["group_name"],
+          fat_quality: component.fatQuality ?? "",
+          protein_g: component.proteinG,
+          fat_g: component.fatG,
+          carbs_g: component.carbsG,
         }}
         onCancel={() => setEditing(false)}
         onSubmit={(v) =>
           run(
-            () =>
-              updateCatalogComponent({
-                id: component.id,
-                name: v.name,
-                group_name: v.group_name,
-                fat_quality: v.fat_quality || null,
-                protein_g: v.protein_g,
-                fat_g: v.fat_g,
-                carbs_g: v.carbs_g,
-              }),
+            () => catalog.updateComponent(itemId, component.key, v),
             { onDone: () => setEditing(false) },
           )
         }
@@ -68,7 +65,7 @@ function CatalogComponentRow({ component }: { component: CatalogComponent }) {
             variant="destructive"
             size="sm"
             disabled={pending}
-            onClick={() => run(() => deleteCatalogComponent(component.id))}
+            onClick={() => run(() => catalog.removeComponent(itemId, component.key))}
           >
             Remove
           </Button>
@@ -90,9 +87,9 @@ function CatalogComponentRow({ component }: { component: CatalogComponent }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-body">{component.name}</span>
-          {component.fat_quality === "oily" ? <Pill tone="brand">Oily</Pill> : null}
+          {component.fatQuality === "oily" ? <Pill tone="brand">Oily</Pill> : null}
         </div>
-        <MacroChips macros={component} className="mt-0.5" />
+        <MacroChips macros={macrosOf(component)} className="mt-0.5" />
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
@@ -121,10 +118,11 @@ export function CatalogComponentsEditor({
   itemId,
   components,
 }: {
-  itemId: string;
-  components: CatalogComponent[];
+  itemId: Id<"catalogItems">;
+  components: Component[];
 }) {
   const { pending, run } = useAction();
+  const catalog = useCatalogMutations();
   const [adding, setAdding] = useState(false);
 
   return (
@@ -133,7 +131,7 @@ export function CatalogComponentsEditor({
 
       <div className="space-y-2">
         {components.map((c) => (
-          <CatalogComponentRow key={c.id} component={c} />
+          <CatalogComponentRow key={c.key} itemId={itemId} component={c} />
         ))}
       </div>
 
@@ -145,16 +143,7 @@ export function CatalogComponentsEditor({
             onCancel={() => setAdding(false)}
             onSubmit={(v) =>
               run(
-                () =>
-                  createCatalogComponent({
-                    item_id: itemId,
-                    name: v.name,
-                    group_name: v.group_name,
-                    fat_quality: v.fat_quality || null,
-                    protein_g: v.protein_g,
-                    fat_g: v.fat_g,
-                    carbs_g: v.carbs_g,
-                  }),
+                () => catalog.addComponent(itemId, v),
                 { onDone: () => setAdding(false) },
               )
             }

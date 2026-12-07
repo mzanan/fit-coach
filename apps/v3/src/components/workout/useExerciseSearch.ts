@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { searchExercises } from "@/lib/actions/exerciseCatalog";
-import type { ExerciseCatalogOption } from "@/lib/data/exerciseCatalog";
+import { api } from "@convex/_generated/api";
+import { useConvex } from "convex/react";
+
+import type { ExerciseOptionData } from "@/lib/workoutView";
 
 const DEBOUNCE_MS = 250;
 
@@ -15,7 +17,7 @@ export interface ExerciseFilters extends Record<string, string | null> {
 export function useExerciseSearch(enabled: boolean, initialQuery = "") {
   const [query, setQuery] = useState(initialQuery);
   const [filters, setFilters] = useState<ExerciseFilters>({ target: null, equipment: null });
-  const [items, setItems] = useState<ExerciseCatalogOption[]>([]);
+  const [items, setItems] = useState<ExerciseOptionData[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -23,6 +25,16 @@ export function useExerciseSearch(enabled: boolean, initialQuery = "") {
   const [failed, setFailed] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const requestId = useRef(0);
+  const convex = useConvex();
+  const searchExercises = useCallback(
+    (args: {
+      query?: string;
+      target?: string;
+      equipment?: string;
+      offset?: number;
+    }) => convex.query(api.exerciseCatalog.search, args),
+    [convex],
+  );
 
   const load = useCallback(
     async (nextQuery: string, nextFilters: ExerciseFilters) => {
@@ -52,7 +64,7 @@ export function useExerciseSearch(enabled: boolean, initialQuery = "") {
         }
       }
     },
-    [],
+    [searchExercises],
   );
 
   useEffect(() => {
@@ -85,7 +97,7 @@ export function useExerciseSearch(enabled: boolean, initialQuery = "") {
     } finally {
       setLoadingMore(false);
     }
-  }, [filters, hasMore, items.length, loading, loadingMore, query]);
+  }, [filters, hasMore, items.length, loading, loadingMore, query, searchExercises]);
 
   function setFilter(groupKey: string, value: string | null) {
     setFilters((prev) => ({ ...prev, [groupKey]: value }));

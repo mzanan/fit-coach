@@ -5,14 +5,13 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { NumberField } from "@/components/ui/NumberField";
 import { Surface } from "@/components/ui/Surface";
-import { updateTargets } from "@/lib/actions/profile";
-import type { Profile } from "@/lib/db/schema";
-import { targetsOf } from "@/lib/targets";
+import { useProfileMutations } from "@/components/settings/useProfileMutations";
+import type { Targets } from "@/lib/targets";
 import { useAction } from "@/hooks/useAction";
 
-export function TargetsForm({ profile }: { profile: Profile }) {
+export function TargetsForm({ targets }: { targets: Targets | null }) {
   const { pending, run } = useAction();
-  const targets = targetsOf(profile);
+  const { updateTargets } = useProfileMutations();
   const hadTargets = targets !== null;
   const [v, setV] = useState({
     protein_target: targets ? String(targets.protein_target) : "",
@@ -32,14 +31,16 @@ export function TargetsForm({ profile }: { profile: Profile }) {
     run(
       () =>
         updateTargets({
-          protein_target: Number(v.protein_target),
-          fat_min: Number(v.fat_min),
-          fat_max: Number(v.fat_max),
-          fat_floor: Number(v.fat_floor),
-          carbs_gym: Number(v.carbs_gym),
-          carbs_rest: Number(v.carbs_rest),
-          calories_target: Number(v.calories_target),
-          calories_rest: Number(v.calories_rest),
+          targets: {
+            protein_target: Number(v.protein_target),
+            fat_min: Number(v.fat_min),
+            fat_max: Number(v.fat_max),
+            fat_floor: Number(v.fat_floor),
+            carbs_gym: Number(v.carbs_gym),
+            carbs_rest: Number(v.carbs_rest),
+            calories_target: Number(v.calories_target),
+            calories_rest: Number(v.calories_rest),
+          },
         }),
       { success: "Targets saved" },
     );

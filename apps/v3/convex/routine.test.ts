@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import { setup, type Harness } from "./testing/harness.fixture";
 import { seedExercises, session, set } from "./testing/workoutData.fixture";
+import { exerciseKey } from "./testing/embeddedKeys.fixture";
 
 const MONDAY = "2027-01-04";
 
@@ -200,7 +201,7 @@ describe("today's routine and progression", () => {
     });
     await h.asA.mutation(api.workouts.addSet, {
       workoutId,
-      exerciseSort: 0,
+      exerciseKey: await exerciseKey(h, workoutId, 0),
       reps: 8,
       weight: 60,
       perSide: false,
@@ -212,7 +213,7 @@ describe("today's routine and progression", () => {
 
     await h.asA.mutation(api.workouts.addSet, {
       workoutId,
-      exerciseSort: 0,
+      exerciseKey: await exerciseKey(h, workoutId, 0),
       reps: 8,
       weight: 62.5,
       perSide: false,

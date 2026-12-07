@@ -15,7 +15,12 @@ import type { Doc } from "./_generated/dataModel";
 import { userMutation, userQuery, userWrite } from "./functions";
 import { parseInput } from "./model/validate";
 import { recordTargetsEdit, targetFieldsOf } from "./model/plans";
-import { dayConfigOf, getProfile, requireProfile } from "./model/profiles";
+import {
+  dayConfigOf,
+  getProfile,
+  requireProfile,
+  targetsFromProfile,
+} from "./model/profiles";
 import { writeOnce } from "./model/receipts";
 import type { UserMutationCtx } from "./model/writeContext";
 
@@ -46,6 +51,18 @@ const targetsArg = v.object({
 export const get = userQuery({
   args: {},
   handler: async (ctx) => getProfile(ctx, ctx.user._id),
+});
+
+export const view = userQuery({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await getProfile(ctx, ctx.user._id);
+    return {
+      profile,
+      dayConfig: dayConfigOf(profile),
+      targets: profile ? targetsFromProfile(profile) : null,
+    };
+  },
 });
 
 export const updateTargetsWrite = userWrite({

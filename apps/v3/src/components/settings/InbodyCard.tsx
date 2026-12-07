@@ -91,21 +91,21 @@ export function InbodyCard({ aiReady }: { aiReady: boolean }) {
             Scan saved
           </p>
           <p className="mt-1.5 text-meta text-muted-foreground">
-            {format(parseISO(saved.taken_at), "d MMM yyyy HH:mm")}
+            {format(parseISO(saved.takenAt), "d MMM yyyy HH:mm")}
             {" · "}
             <span className="num">{saved.fieldCount}</span> values
             {" · "}
             <span className="num">{saved.checksPassed}</span> checks passed
           </p>
           <div className="mt-card grid grid-cols-3 gap-4">
-            <Stat size="sm" label="Weight" value={saved.weight_kg} unit="kg" />
+            <Stat size="sm" label="Weight" value={saved.weightKg} unit="kg" />
             <Stat
               size="sm"
               label="Skeletal muscle"
-              value={saved.skeletal_muscle_kg}
+              value={saved.skeletalMuscleKg}
               unit="kg"
             />
-            <Stat size="sm" label="Body fat" value={saved.body_fat_pct} unit="%" />
+            <Stat size="sm" label="Body fat" value={saved.bodyFatPct} unit="%" />
           </div>
           <div className="mt-card grid grid-cols-2 gap-2">
             <Button asChild>

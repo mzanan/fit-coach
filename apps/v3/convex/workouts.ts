@@ -28,6 +28,7 @@ import {
 } from "./model/workouts";
 import type { UserMutationCtx } from "./model/writeContext";
 import type { Id } from "./_generated/dataModel";
+import { newKey } from "./model/embeddedKeys";
 
 const nullableNumber = v.union(v.number(), v.null());
 
@@ -53,8 +54,8 @@ const sessionArg = v.object({
 
 const setRef = {
   workoutId: v.id("workouts"),
-  exerciseSort: v.number(),
-  setIndex: v.number(),
+  exerciseKey: v.string(),
+  setKey: v.string(),
 };
 
 function parseDay(day: string): string {
@@ -145,6 +146,7 @@ export const addExercise = userMutation({
       exercises: [
         ...workout.exercises,
         {
+          key: newKey(workout.exercises.map((exercise) => exercise.key)),
           name: resolved.name,
           sort: nextExerciseSort(workout),
           exerciseCatalogId: resolved.catalogId ?? undefined,
@@ -158,25 +160,26 @@ export const addExercise = userMutation({
 export const addSet = userMutation({
   args: {
     workoutId: v.id("workouts"),
-    exerciseSort: v.number(),
+    exerciseKey: v.string(),
     reps: nullableNumber,
     weight: nullableNumber,
     perSide: v.boolean(),
   },
-  handler: async (ctx, { workoutId, exerciseSort, reps, weight, perSide }) => {
+  handler: async (ctx, { workoutId, exerciseKey, reps, weight, perSide }) => {
     const set = parseInput(
       workoutSetInput,
       { reps, weight, per_side: perSide },
       "set",
     );
     const workout = await requireLiveOwned(ctx, workoutId, ctx.user._id);
-    const exercise = findExercise(workout, exerciseSort);
+    const exercise = findExercise(workout, exerciseKey);
     await ctx.db.patch("workouts", workoutId, {
-      exercises: replaceExercise(workout, exerciseSort, (current) => ({
+      exercises: replaceExercise(workout, exerciseKey, (current) => ({
         ...current,
         sets: [
           ...current.sets,
           {
+            key: newKey(exercise.sets.map((existing) => existing.key)),
             setIndex: nextSetIndex(exercise),
             reps: set.reps ?? undefined,
             weight: set.weight ?? undefined,
@@ -192,17 +195,17 @@ export const addSet = userMutation({
 
 export const toggleSetPr = userMutation({
   args: setRef,
-  handler: async (ctx, { workoutId, exerciseSort, setIndex }) => {
+  handler: async (ctx, { workoutId, exerciseKey, setKey }) => {
     const workout = await requireLiveOwned(ctx, workoutId, ctx.user._id);
-    const exercise = findExercise(workout, exerciseSort);
-    if (!exercise.sets.some((set) => set.setIndex === setIndex)) {
+    const exercise = findExercise(workout, exerciseKey);
+    if (!exercise.sets.some((set) => set.key === setKey)) {
       throw new ConvexError("Not found");
     }
     await ctx.db.patch("workouts", workoutId, {
-      exercises: replaceExercise(workout, exerciseSort, (current) => ({
+      exercises: replaceExercise(workout, exerciseKey, (current) => ({
         ...current,
         sets: current.sets.map((set) =>
-          set.setIndex === setIndex ? { ...set, isPr: !set.isPr } : set,
+          set.key === setKey ? { ...set, isPr: !set.isPr } : set,
         ),
       })),
     });
@@ -211,24 +214,24 @@ export const toggleSetPr = userMutation({
 
 export const deleteSet = userMutation({
   args: setRef,
-  handler: async (ctx, { workoutId, exerciseSort, setIndex }) => {
+  handler: async (ctx, { workoutId, exerciseKey, setKey }) => {
     const workout = await requireLiveOwned(ctx, workoutId, ctx.user._id);
-    findExercise(workout, exerciseSort);
+    findExercise(workout, exerciseKey);
     await ctx.db.patch("workouts", workoutId, {
-      exercises: replaceExercise(workout, exerciseSort, (current) => ({
+      exercises: replaceExercise(workout, exerciseKey, (current) => ({
         ...current,
-        sets: current.sets.filter((set) => set.setIndex !== setIndex),
+        sets: current.sets.filter((set) => set.key !== setKey),
       })),
     });
   },
 });
 
 export const deleteExercise = userMutation({
-  args: { workoutId: v.id("workouts"), exerciseSort: v.number() },
-  handler: async (ctx, { workoutId, exerciseSort }) => {
+  args: { workoutId: v.id("workouts"), exerciseKey: v.string() },
+  handler: async (ctx, { workoutId, exerciseKey }) => {
     const workout = await requireLiveOwned(ctx, workoutId, ctx.user._id);
     await ctx.db.patch("workouts", workoutId, {
-      exercises: replaceExercise(workout, exerciseSort, () => null),
+      exercises: replaceExercise(workout, exerciseKey, () => null),
     });
   },
 });

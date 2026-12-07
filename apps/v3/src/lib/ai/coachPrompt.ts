@@ -1,9 +1,8 @@
-import type { Profile } from "@/lib/db/schema";
-
-export type CoachProfileText = Pick<
-  Profile,
-  "dining_mode" | "coach_rules" | "summary_rules"
->;
+export interface CoachProfileText {
+  dining_mode: string | null;
+  coach_rules: string | null;
+  summary_rules: string | null;
+}
 
 export const MEMORY_PROTOCOL = `IMPORTANT: ALWAYS VIEW YOUR MEMORY DIRECTORY BEFORE DOING ANYTHING ELSE.
 MEMORY PROTOCOL:

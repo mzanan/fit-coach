@@ -42,9 +42,9 @@ export function DuplicateScanDialog({
               <p className="eyebrow">Saved</p>
               <ul className="mt-2 space-y-1 text-meta text-muted-foreground">
                 {lines(
-                  duplicate.existing.weight_kg,
-                  duplicate.existing.skeletal_muscle_kg,
-                  duplicate.existing.body_fat_pct,
+                  duplicate.existing.weightKg,
+                  duplicate.existing.skeletalMuscleKg,
+                  duplicate.existing.bodyFatPct,
                 ).map((l, i) => (
                   <li key={i}>{l}</li>
                 ))}

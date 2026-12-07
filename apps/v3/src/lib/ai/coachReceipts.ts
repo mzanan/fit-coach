@@ -1,4 +1,4 @@
-import type { WriteOutput } from "@/lib/ai/provider";
+import type { WriteOutput } from "@/types/writeOutput";
 import { hasSizePrefix } from "@/lib/sizeName";
 import {
   categoryLabel,

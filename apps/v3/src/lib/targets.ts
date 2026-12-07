@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { TARGET_BOUNDS } from "@/lib/constants";
-import type { Profile } from "@/lib/db/schema";
 
 export interface Targets {
   protein_target: number;
@@ -13,6 +12,8 @@ export interface Targets {
   calories_target: number;
   calories_rest: number;
 }
+
+type TargetsSource = { [K in keyof Targets]: number | null };
 
 const TARGET_KEYS: (keyof Targets)[] = [
   "protein_target",
@@ -29,7 +30,7 @@ function isSetNumber(value: number | null): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-export function targetsOf(profile: Profile): Targets | null {
+export function targetsOf(profile: TargetsSource): Targets | null {
   for (const key of TARGET_KEYS) {
     if (!isSetNumber(profile[key])) return null;
   }
@@ -45,7 +46,7 @@ export function targetsOf(profile: Profile): Targets | null {
   };
 }
 
-export function hasTargets(profile: Profile): boolean {
+export function hasTargets(profile: TargetsSource): boolean {
   return targetsOf(profile) !== null;
 }
 

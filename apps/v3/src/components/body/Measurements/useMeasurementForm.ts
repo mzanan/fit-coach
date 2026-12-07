@@ -1,10 +1,10 @@
 "use client";
 
+import { api } from "@convex/_generated/api";
+import { useMutation } from "convex/react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { useAction } from "@/hooks/useAction";
-import { logMeasurements } from "@/lib/actions/bodyMeasurements";
 import { validateMeasurementInput } from "@/lib/measurementValidation";
 
 export function useMeasurementForm() {
@@ -13,6 +13,7 @@ export function useMeasurementForm() {
   const [waistError, setWaistError] = useState<string | null>(null);
   const [weightError, setWeightError] = useState<string | null>(null);
   const { pending, run } = useAction();
+  const logMeasurements = useMutation(api.bodyMeasurements.logMeasurements);
 
   function blurWaist() {
     setWaistError(validateMeasurementInput(waist));
@@ -41,12 +42,8 @@ export function useMeasurementForm() {
           weight: weight.trim() ? Number(weight) : null,
         }),
       {
-        onDone: (result) => {
-          if (result.error) {
-            toast.error(result.error);
-            return;
-          }
-          toast.success("Logged");
+        success: "Logged",
+        onDone: () => {
           setWaist("");
           setWeight("");
         },

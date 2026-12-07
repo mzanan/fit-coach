@@ -1,7 +1,7 @@
 export const HOME_PATH = "/";
 export const LANDING_PATH = "/landing";
 
-const PUBLIC_ROUTES = ["/privacy", "/opengraph-image", "/api/cron"];
+const PUBLIC_ROUTES = ["/privacy", "/opengraph-image"];
 const SELF_GUARDED_PREFIXES = ["/api", "/relay", "/.well-known", "/__clerk"];
 const SELF_GUARDED_FILES = ["/robots.txt", "/sitemap.xml", "/llms.txt"];
 

@@ -15,7 +15,8 @@ import { kcalOf } from "@/lib/macros";
 import type { Targets } from "@/lib/targets";
 import { dayString } from "@/lib/validation";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
+import { env, type QueryCtx } from "./_generated/server";
+import { visionConfigOf } from "@/lib/inbody/vision";
 import { internalUserMutation, userMutation, userQuery } from "./functions";
 import {
   importedScanFieldsOf,
@@ -242,6 +243,16 @@ async function insertScan(
     ...scanFieldsOf(fields),
   });
 }
+
+export const generateUploadUrl = userMutation({
+  args: {},
+  handler: async (ctx) => await ctx.storage.generateUploadUrl(),
+});
+
+export const visionAvailable = userQuery({
+  args: {},
+  handler: async () => visionConfigOf(env) !== null,
+});
 
 export const commit = userMutation({
   args: { scan: scanArg },

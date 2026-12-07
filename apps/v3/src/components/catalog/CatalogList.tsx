@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { StickyActions } from "@/components/ui/StickyActions";
 import { Surface } from "@/components/ui/Surface";
-import type { CatalogItemFull } from "@/lib/data/catalog";
+import type { Doc } from "@convex/_generated/dataModel";
 import { staggerDelay } from "@/lib/motion";
 
 function ClearCatalogDialog({
@@ -70,7 +70,7 @@ function ClearCatalogDialog({
   );
 }
 
-export function CatalogList({ items }: { items: CatalogItemFull[] }) {
+export function CatalogList({ items }: { items: Doc<"catalogItems">[] }) {
   const { query, setQuery, quality, setQuality, filtered, isFiltering, clear } =
     useCatalogFilter(items);
   const [interactive, setInteractive] = useState(false);
@@ -161,7 +161,7 @@ export function CatalogList({ items }: { items: CatalogItemFull[] }) {
         <Surface list>
           {filtered.map((item, i) => (
             <div
-              key={item.id}
+              key={item._id}
               className={
                 interactive
                   ? "animate-in fade-in duration-(--dur-fast)"
@@ -172,7 +172,7 @@ export function CatalogList({ items }: { items: CatalogItemFull[] }) {
               <CatalogItemRow
                 item={item}
                 selectMode={selection.active}
-                selected={selection.selected.has(item.id)}
+                selected={selection.selected.has(item._id)}
                 onToggleSelect={selection.toggle}
               />
             </div>

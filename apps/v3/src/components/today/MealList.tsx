@@ -2,9 +2,9 @@ import { MealRow } from "@/components/today/MealRow";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Surface } from "@/components/ui/Surface";
 import { MEAL_CATEGORIES } from "@/lib/constants";
-import type { MealDto } from "@/lib/mealDto";
+import type { Doc } from "@convex/_generated/dataModel";
 
-export function MealList({ meals }: { meals: MealDto[] }) {
+export function MealList({ meals }: { meals: Doc<"meals">[] }) {
   if (meals.length === 0) {
     return (
       <EmptyState
@@ -24,7 +24,7 @@ export function MealList({ meals }: { meals: MealDto[] }) {
             <p className="eyebrow">{cat.label}</p>
             <div className="mt-1">
               {rows.map((m) => (
-                <MealRow key={m.id} meal={m} />
+                <MealRow key={m._id} meal={m} />
               ))}
             </div>
           </Surface>

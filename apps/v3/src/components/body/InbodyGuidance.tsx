@@ -1,24 +1,24 @@
 import { Stat } from "@/components/ui/Stat";
 import { Surface } from "@/components/ui/Surface";
-import type { BodyScan } from "@/lib/db/schema";
+import type { Doc } from "@convex/_generated/dataModel";
 import type { Targets } from "@/lib/targets";
 
 export function InbodyGuidance({
   scan,
   targets,
 }: {
-  scan: BodyScan;
+  scan: Doc<"bodyScans">;
   targets: Targets | null;
 }) {
-  const recommended = scan.recommended_kcal;
+  const recommended = scan.recommendedKcal;
   const gap =
     targets && recommended != null
       ? Math.round(targets.calories_target - recommended)
       : null;
 
   const perKg =
-    targets && scan.weight_kg && scan.weight_kg > 0
-      ? Math.round((targets.protein_target / scan.weight_kg) * 100) / 100
+    targets && scan.weightKg && scan.weightKg > 0
+      ? Math.round((targets.protein_target / scan.weightKg) * 100) / 100
       : null;
 
   return (
@@ -52,9 +52,9 @@ export function InbodyGuidance({
       ) : null}
 
       <div className="mt-5 grid grid-cols-3 gap-4">
-        <Stat label="Fat control" value={scan.fat_control_kg} unit="kg" />
-        <Stat label="Muscle control" value={scan.muscle_control_kg} unit="kg" />
-        <Stat label="Target weight" value={scan.target_weight_kg} unit="kg" />
+        <Stat label="Fat control" value={scan.fatControlKg ?? null} unit="kg" />
+        <Stat label="Muscle control" value={scan.muscleControlKg ?? null} unit="kg" />
+        <Stat label="Target weight" value={scan.targetWeightKg ?? null} unit="kg" />
       </div>
 
       {perKg != null && targets != null ? (

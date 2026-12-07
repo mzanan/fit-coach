@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 
-import type { CatalogItemFull } from "@/lib/data/catalog";
+import type { Doc } from "@convex/_generated/dataModel";
 import { normalizeSearch } from "@/lib/search";
 
 export type QualityFilter = "all" | "clean" | "oily";
 
-export function useCatalogFilter(items: CatalogItemFull[]) {
+export function useCatalogFilter(items: Doc<"catalogItems">[]) {
   const [query, setQuery] = useState("");
   const [quality, setQuality] = useState<QualityFilter>("all");
 
@@ -19,7 +19,7 @@ export function useCatalogFilter(items: CatalogItemFull[]) {
         normalizeSearch(item.name).includes(q) ||
         normalizeSearch(item.place ?? "").includes(q);
       const matchesQuality =
-        quality === "all" ? true : item.fat_quality === quality;
+        quality === "all" ? true : item.fatQuality === quality;
       return matchesQuery && matchesQuality;
     });
   }, [items, query, quality]);

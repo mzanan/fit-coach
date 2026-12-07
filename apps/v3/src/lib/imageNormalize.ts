@@ -1,5 +1,3 @@
-import "server-only";
-
 import jpeg from "jpeg-js";
 
 import { IMAGE_MAX_DIMENSION } from "@/lib/constants";
@@ -7,9 +5,11 @@ import { IMAGE_MAX_DIMENSION } from "@/lib/constants";
 const QUALITY = 82;
 const HEIC_TYPES = ["image/heic", "image/heif", "image/heic-sequence"];
 
-function isHeic(type: string, name: string): boolean {
+export function isHeic(type: string, name: string): boolean {
   return (
-    HEIC_TYPES.includes(type.toLowerCase()) || /\.hei[cf]$/i.test(name) || type === ""
+    HEIC_TYPES.includes(type.toLowerCase()) ||
+    /\.hei[cf]$/i.test(name) ||
+    type === ""
   );
 }
 

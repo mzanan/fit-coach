@@ -1,5 +1,6 @@
 "use client";
 
+import type { Id } from "@convex/_generated/dataModel";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -29,7 +30,7 @@ export function AddExercise({
   workoutId,
   existingNames,
 }: {
-  workoutId: string;
+  workoutId: Id<"workouts">;
   existingNames: string[];
 }) {
   const [open, setOpen] = useState(false);
@@ -88,7 +89,7 @@ export function AddExercise({
           onSubmit={(e) => {
             e.preventDefault();
             if (query === "") return;
-            add(exactItem?.name ?? query, exactItem?.id);
+            add(exactItem?.name ?? query, exactItem?._id);
           }}
           className="hairline-b sticky top-0 z-10 -mx-5 bg-card px-5 pt-1 pb-3"
         >
@@ -173,12 +174,12 @@ export function AddExercise({
                 >
                   {search.items.map((item, i) => (
                     <ExerciseResultRow
-                      key={item.id}
+                      key={item._id}
                       exercise={item}
                       index={i}
                       added={isAdded(item.name)}
-                      adding={addingKey === item.id}
-                      onAdd={() => add(item.name, item.id)}
+                      adding={addingKey === item._id}
+                      onAdd={() => add(item.name, item._id)}
                     />
                   ))}
                 </ul>

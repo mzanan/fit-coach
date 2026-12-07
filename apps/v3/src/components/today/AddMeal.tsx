@@ -10,14 +10,9 @@ import { Fab } from "@/components/ui/Fab";
 import { BowlBuilder } from "@/components/today/BowlBuilder";
 import { MealForm } from "@/components/today/MealForm";
 import { MealPicker } from "@/components/today/MealPicker";
-import {
-  addComposableMeal,
-  addManualMeal,
-  deleteMeal,
-} from "@/lib/actions/meals";
+import { useMealMutations } from "@/components/today/useMealMutations";
 import { MEAL_CATEGORIES } from "@/lib/constants";
-import type { CatalogItemFull } from "@/lib/data/catalog";
-import type { RecentMeal } from "@/lib/data/recentMeals";
+import type { Doc } from "@convex/_generated/dataModel";
 import { formatDayLabel, inferMealCategory, type DayConfig } from "@/lib/dates";
 import { useAction } from "@/hooks/useAction";
 
@@ -32,8 +27,8 @@ export function AddMeal({
   isGymDay,
   variant = "fab",
 }: {
-  catalog: CatalogItemFull[];
-  recents: RecentMeal[];
+  catalog: Doc<"catalogItems">[];
+  recents: Doc<"meals">[];
   day: string;
   today: string;
   cfg: DayConfig;
@@ -45,8 +40,9 @@ export function AddMeal({
   const [category, setCategory] = useState<string>(MEAL_CATEGORIES[2].key);
   const [manualPrefill, setManualPrefill] = useState("");
   const { pending, run } = useAction();
+  const meals = useMealMutations();
 
-  const composable = catalog.filter((c) => c.is_composable);
+  const composable = catalog.filter((c) => c.isComposable);
   const isToday = day === today;
 
   function openSheet() {
@@ -130,7 +126,7 @@ export function AddMeal({
               run(action, {
                 success: "Meal added",
                 onDone: close,
-                undo: (id: string) => deleteMeal(id),
+                undo: ({ id }) => meals.remove(id).then(() => undefined),
                 undoSuccess: "Meal removed",
               })
             }
@@ -145,9 +141,10 @@ export function AddMeal({
           <BowlBuilder
             items={composable}
             pending={pending}
-            onAdd={({ itemId, componentIds }) =>
+            onAdd={({ itemId, componentKeys }) =>
               run(
-                () => addComposableMeal({ itemId, componentIds, category, day }),
+                () =>
+                  meals.addComposable({ itemId, componentKeys, category, day }),
                 { success: "Bowl added", onDone: close },
               )
             }
@@ -163,16 +160,18 @@ export function AddMeal({
             onSubmit={(v) =>
               run(
                 () =>
-                  addManualMeal({
-                    name: v.name,
-                    place: v.place || undefined,
-                    category,
+                  meals.addManual(
+                    {
+                      name: v.name,
+                      place: v.place || undefined,
+                      category,
+                      fat_quality: v.fat_quality,
+                      protein_g: v.protein_g,
+                      fat_g: v.fat_g,
+                      carbs_g: v.carbs_g,
+                    },
                     day,
-                    fat_quality: v.fat_quality || null,
-                    protein_g: v.protein_g,
-                    fat_g: v.fat_g,
-                    carbs_g: v.carbs_g,
-                  }),
+                  ),
                 { success: "Meal added", onDone: close },
               )
             }

@@ -1,4 +1,8 @@
-import { credentialAad, decryptSecret, encryptSecret } from "@/lib/secretCrypto";
+import {
+  credentialAad,
+  decryptSecret,
+  encryptSecret,
+} from "@/lib/secretCrypto";
 import { env } from "../_generated/server";
 
 function secretKeys() {

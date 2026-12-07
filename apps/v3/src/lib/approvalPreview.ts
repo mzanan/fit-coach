@@ -16,7 +16,7 @@ import type {
   PendingPreview,
   SetTargetsPreview,
   UpdateRulePreview,
-} from "@/lib/data/coachPendingWrite";
+} from "@/types/coachPreview";
 import { kcalOf } from "@/lib/macros";
 
 export interface DisplayOption {

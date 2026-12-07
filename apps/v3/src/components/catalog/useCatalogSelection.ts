@@ -3,17 +3,16 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import type { Id } from "@convex/_generated/dataModel";
+
+import { useCatalogMutations } from "@/components/catalog/useCatalogMutations";
 import { useAction } from "@/hooks/useAction";
-import {
-  bulkArchiveCatalogItems,
-  bulkDeleteCatalogItems,
-  clearCatalog,
-} from "@/lib/actions/catalog";
 
 export function useCatalogSelection() {
   const [active, setActive] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<Id<"catalogItems">>>(new Set());
   const { pending, run } = useAction();
+  const catalog = useCatalogMutations();
 
   function enter() {
     setActive(true);
@@ -24,7 +23,7 @@ export function useCatalogSelection() {
     setSelected(new Set());
   }
 
-  function toggle(id: string) {
+  function toggle(id: Id<"catalogItems">) {
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -35,7 +34,7 @@ export function useCatalogSelection() {
 
   function archiveSelected() {
     const ids = Array.from(selected);
-    run(() => bulkArchiveCatalogItems({ ids }), {
+    run(() => catalog.bulkArchive(ids), {
       onDone: (result) => {
         toast.success(
           result.count === 1
@@ -49,7 +48,7 @@ export function useCatalogSelection() {
 
   function deleteSelected() {
     const ids = Array.from(selected);
-    run(() => bulkDeleteCatalogItems({ ids }), {
+    run(() => catalog.bulkRemove(ids), {
       onDone: (result) => {
         toast.success(
           result.count === 1
@@ -62,7 +61,7 @@ export function useCatalogSelection() {
   }
 
   function clearAll(mode: "archive" | "delete") {
-    run(() => clearCatalog({ mode }), {
+    run(() => catalog.clear(mode), {
       onDone: (result) => {
         toast.success(
           mode === "archive"

@@ -1,7 +1,7 @@
 import { ColumnChart } from "@/components/ui/ColumnChart";
 import { Stat } from "@/components/ui/Stat";
 import { Surface } from "@/components/ui/Surface";
-import type { DailyIntake, PeriodAdherence } from "@/lib/data/bodyScans";
+import type { DailyIntake, PeriodAdherence } from "@/types/body";
 import { shortDay } from "@/lib/dates";
 
 export function IntakeSinceScan({
@@ -9,7 +9,7 @@ export function IntakeSinceScan({
   daily,
   title,
 }: {
-  adherence: PeriodAdherence;
+  adherence: NonNullable<PeriodAdherence>;
   daily: DailyIntake[];
   title: string;
 }) {

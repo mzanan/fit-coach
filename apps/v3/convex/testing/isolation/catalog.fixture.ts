@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import { api } from "../../_generated/api";
 import type { IsolationCases } from "../isolation.fixture";
 import { createItem, itemOf } from "../mealData.fixture";
+import { componentKey } from "../embeddedKeys.fixture";
 
 const component = {
   name: "x",
@@ -114,7 +115,7 @@ export const isolationCases: IsolationCases = {
     await expect(
       h.asB.mutation(api.catalog.updateComponent, {
         itemId: bowl._id,
-        index: 0,
+        key: await componentKey(h, bowl._id, 0),
         input: component,
       }),
     ).rejects.toThrow(/Not found/);
@@ -124,7 +125,7 @@ export const isolationCases: IsolationCases = {
     await expect(
       h.asB.mutation(api.catalog.removeComponent, {
         itemId: bowl._id,
-        index: 0,
+        key: await componentKey(h, bowl._id, 0),
       }),
     ).rejects.toThrow(/Not found/);
   },

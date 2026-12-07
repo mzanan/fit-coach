@@ -1,1 +1,0 @@
-ALTER TABLE "profiles" ADD COLUMN "current_location" text;

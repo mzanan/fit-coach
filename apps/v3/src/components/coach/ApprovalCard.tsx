@@ -23,7 +23,7 @@ import type {
   PendingPreview,
   SetTargetsPreview,
   UpdateRulePreview,
-} from "@/lib/data/coachPendingWrite";
+} from "@/types/coachPreview";
 import {
   confirmLabelFor,
   isCloseDayPreview,

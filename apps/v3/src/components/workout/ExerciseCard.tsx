@@ -1,8 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
-
+import type { Id } from "@convex/_generated/dataModel";
 import { AddSetForm } from "@/components/workout/AddSetForm";
 import { ExerciseGif } from "@/components/workout/ExerciseGif";
 import { SetRow } from "@/components/workout/SetRow";
@@ -10,44 +9,39 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { Surface } from "@/components/ui/Surface";
-import { deleteExercise } from "@/lib/actions/workouts";
-import type { ExerciseFull, WorkoutHistory } from "@/lib/data/workouts";
+import { useExerciseCard } from "@/components/workout/useExerciseCard";
 import { formatDayLabel } from "@/lib/dates";
-import { normalizeSearch } from "@/lib/search";
-import { beatsLast, formatSet, formatSetLine, topSet } from "@/lib/workoutHistory";
-import { useAction } from "@/hooks/useAction";
+import { formatSet, formatSetLine } from "@/lib/workoutHistory";
+import type { ExerciseViewData, WorkoutHistoryData } from "@/lib/workoutView";
 import { cn } from "@/lib/utils";
 import { staggerDelay } from "@/lib/motion";
 
 export function ExerciseCard({
+  workoutId,
   exercise,
   day,
   history,
   historyAvailable,
   index,
 }: {
-  exercise: ExerciseFull;
+  workoutId: Id<"workouts">;
+  exercise: ExerciseViewData;
   day: string;
-  history: WorkoutHistory;
+  history: WorkoutHistoryData;
   historyAvailable: boolean;
   index: number;
 }) {
-  const { pending, run } = useAction();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
-
-  const last = history.lastByName[normalizeSearch(exercise.name)] ?? null;
-
-  const currentSets = exercise.sets.map((s) => ({
-    reps: s.reps,
-    weight: s.weight,
-    per_side: s.per_side,
-  }));
-  const comparableSets = last
-    ? currentSets.filter((s) => s.per_side === last.top?.per_side)
-    : currentSets;
-  const bestCurrent = topSet(comparableSets);
-  const delta = last ? beatsLast(bestCurrent, last.top) : null;
+  const {
+    pending,
+    confirmOpen,
+    setConfirmOpen,
+    sheetOpen,
+    setSheetOpen,
+    last,
+    bestCurrent,
+    delta,
+    remove,
+  } = useExerciseCard(workoutId, exercise, history);
 
   return (
     <Surface
@@ -75,12 +69,13 @@ export function ExerciseCard({
         </Button>
       </div>
 
-      {exercise.gif_path ? (
+      {exercise.gifPath ? (
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-stretch">
-          <ExerciseGif name={exercise.name} gifPath={exercise.gif_path} priority={index === 0} />
+          <ExerciseGif name={exercise.name} gifPath={exercise.gifPath} priority={index === 0} />
           <div className="min-w-0 sm:flex-1">
             <AddSetForm
-              exerciseId={exercise.id}
+              workoutId={workoutId}
+              exerciseKey={exercise.key}
               setCount={exercise.sets.length}
               lastCurrentSet={exercise.sets[exercise.sets.length - 1] ?? null}
               lastSessionTop={last?.top ?? null}
@@ -115,7 +110,7 @@ export function ExerciseCard({
       {exercise.sets.length > 0 ? (
         <div className="mt-3 divide-y divide-border">
           {exercise.sets.map((s) => (
-            <SetRow key={s.id} set={s} />
+            <SetRow key={s.key} workoutId={workoutId} exerciseKey={exercise.key} set={s} />
           ))}
         </div>
       ) : (
@@ -139,10 +134,11 @@ export function ExerciseCard({
         </p>
       ) : null}
 
-      {exercise.gif_path ? null : (
+      {exercise.gifPath ? null : (
         <div className="mt-3">
           <AddSetForm
-            exerciseId={exercise.id}
+            workoutId={workoutId}
+              exerciseKey={exercise.key}
             setCount={exercise.sets.length}
             lastCurrentSet={exercise.sets[exercise.sets.length - 1] ?? null}
             lastSessionTop={last?.top ?? null}
@@ -178,7 +174,7 @@ export function ExerciseCard({
         confirmLabel="Delete"
         tone="destructive"
         pending={pending}
-        onConfirm={() => run(() => deleteExercise(exercise.id))}
+        onConfirm={remove}
       />
     </Surface>
   );

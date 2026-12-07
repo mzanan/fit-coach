@@ -1,8 +1,10 @@
 "use client";
 
+import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 
-import { addExercise } from "@/lib/actions/workouts";
 import { normalizeSearch } from "@/lib/search";
 import { useAction } from "@/hooks/useAction";
 
@@ -10,10 +12,11 @@ export function useAddExercise({
   workoutId,
   existingNames,
 }: {
-  workoutId: string;
+  workoutId: Id<"workouts">;
   existingNames: string[];
 }) {
   const { run } = useAction();
+  const addExercise = useMutation(api.workouts.addExercise);
   const [addingKey, setAddingKey] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string[]>([]);
 

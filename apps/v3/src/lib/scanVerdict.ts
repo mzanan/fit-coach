@@ -1,8 +1,8 @@
-import type { ScanDelta } from "@/lib/data/bodyScans";
+import type { ScanDelta } from "@/types/body";
 
 export function scanVerdict(delta: ScanDelta): string | null {
-  const muscle = delta.skeletal_muscle_kg;
-  const fat = delta.body_fat_kg;
+  const muscle = delta.skeletalMuscleKg;
+  const fat = delta.bodyFatKg;
   if (muscle == null || fat == null) return null;
   const flat = (n: number) => Math.abs(n) <= 0.3;
   if (flat(muscle) && flat(fat))

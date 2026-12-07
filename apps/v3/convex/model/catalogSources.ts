@@ -34,7 +34,8 @@ export function catalogSources(ctx: ActionCtx): CatalogSources {
       cachedJson(ctx, `openrouter-endpoints:${model}`, () =>
         fetchOpenRouterEndpoints(model),
       ),
-    gatewayCatalog: () => cachedJson(ctx, "gateway-models", fetchGatewayCatalog),
+    gatewayCatalog: () =>
+      cachedJson(ctx, "gateway-models", fetchGatewayCatalog),
     explabsCatalog: async (apiKey) =>
       cachedJson(ctx, `explabs-models:${await sha256Hex(apiKey)}`, () =>
         loadExplabsCatalog(apiKey),

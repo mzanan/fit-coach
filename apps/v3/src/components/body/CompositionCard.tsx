@@ -1,11 +1,11 @@
 import { StackedBar } from "@/components/ui/StackedBar";
 import { Surface } from "@/components/ui/Surface";
-import type { BodyScan } from "@/lib/db/schema";
+import type { Doc } from "@convex/_generated/dataModel";
 
-export function CompositionCard({ scan }: { scan: BodyScan }) {
-  const fat = scan.body_fat_kg;
-  const muscle = scan.skeletal_muscle_kg;
-  const lean = scan.fat_free_mass_kg;
+export function CompositionCard({ scan }: { scan: Doc<"bodyScans"> }) {
+  const fat = scan.bodyFatKg;
+  const muscle = scan.skeletalMuscleKg;
+  const lean = scan.fatFreeMassKg;
 
   const usable = fat != null && lean != null && muscle != null;
   const other = usable ? Math.max(0, Math.round((lean - muscle) * 10) / 10) : 0;
@@ -16,9 +16,9 @@ export function CompositionCard({ scan }: { scan: BodyScan }) {
         <h2 className="text-title font-medium tracking-(--tracking-snug)">
           Composition
         </h2>
-        {scan.weight_kg != null ? (
+        {scan.weightKg != null ? (
           <span className="text-meta text-faint">
-            <span className="num">{scan.weight_kg}</span> kg total
+            <span className="num">{scan.weightKg}</span> kg total
           </span>
         ) : null}
       </div>

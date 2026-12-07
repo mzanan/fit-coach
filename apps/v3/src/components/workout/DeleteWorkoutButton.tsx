@@ -1,16 +1,15 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
 
+import type { Id } from "@convex/_generated/dataModel";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { deleteWorkout } from "@/lib/actions/workouts";
-import { useAction } from "@/hooks/useAction";
+import { useDeleteWorkout } from "@/components/workout/useDeleteWorkout";
 
-export function DeleteWorkoutButton({ workoutId }: { workoutId: string }) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const { pending, run } = useAction();
+export function DeleteWorkoutButton({ workoutId }: { workoutId: Id<"workouts"> }) {
+  const { confirmOpen, setConfirmOpen, pending, confirm } =
+    useDeleteWorkout(workoutId);
 
   return (
     <>
@@ -32,7 +31,7 @@ export function DeleteWorkoutButton({ workoutId }: { workoutId: string }) {
         confirmLabel="Delete"
         tone="destructive"
         pending={pending}
-        onConfirm={() => run(() => deleteWorkout(workoutId))}
+        onConfirm={confirm}
       />
     </>
   );

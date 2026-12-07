@@ -1,5 +1,6 @@
 "use client";
 
+import type { Doc } from "@convex/_generated/dataModel";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -7,7 +8,6 @@ import { Input, Label } from "@/components/ui/Input";
 import { NumberField } from "@/components/ui/NumberField";
 import { ToggleChip } from "@/components/ui/ToggleChip";
 import { useExerciseSearch } from "@/components/workout/useExerciseSearch";
-import type { RoutineExercise } from "@/lib/db/schema";
 import type { RoutineExerciseSaveValues } from "@/components/routine/useRoutineExercises";
 
 export function RoutineExerciseForm({
@@ -15,21 +15,21 @@ export function RoutineExerciseForm({
   pending,
   onSubmit,
 }: {
-  initial: RoutineExercise | null;
+  initial: Doc<"routineExercises"> | null;
   pending: boolean;
   onSubmit: (values: RoutineExerciseSaveValues) => void;
 }) {
   const search = useExerciseSearch(true, initial?.name ?? "");
   const [catalogId, setCatalogId] = useState<string | null>(
-    initial?.exercise_catalog_id ?? null,
+    initial?.exerciseCatalogId ?? null,
   );
-  const [targetSets, setTargetSets] = useState(String(initial?.target_sets ?? 3));
-  const [targetReps, setTargetReps] = useState(String(initial?.target_reps ?? 8));
+  const [targetSets, setTargetSets] = useState(String(initial?.targetSets ?? 3));
+  const [targetReps, setTargetReps] = useState(String(initial?.targetReps ?? 8));
   const [currentWeight, setCurrentWeight] = useState(
-    initial?.current_weight != null ? String(initial.current_weight) : "",
+    initial?.currentWeight != null ? String(initial.currentWeight) : "",
   );
-  const [perSide, setPerSide] = useState(initial?.per_side ?? false);
-  const [incrementKg, setIncrementKg] = useState(String(initial?.increment_kg ?? 2.5));
+  const [perSide, setPerSide] = useState(initial?.perSide ?? false);
+  const [incrementKg, setIncrementKg] = useState(String(initial?.incrementKg ?? 2.5));
 
   function pick(name: string, id: string) {
     search.setQuery(name);
@@ -41,14 +41,14 @@ export function RoutineExerciseForm({
     const name = search.query.trim();
     if (!name) return;
     onSubmit({
-      id: initial?.id,
+      id: initial?._id,
       name,
-      exercise_catalog_id: catalogId,
-      target_sets: Number(targetSets) || 1,
-      target_reps: Number(targetReps) || 1,
-      current_weight: currentWeight.trim() === "" ? null : Number(currentWeight),
-      per_side: perSide,
-      increment_kg: Number(incrementKg) || 2.5,
+      exerciseCatalogId: catalogId,
+      targetSets: Number(targetSets) || 1,
+      targetReps: Number(targetReps) || 1,
+      currentWeight: currentWeight.trim() === "" ? null : Number(currentWeight),
+      perSide: perSide,
+      incrementKg: Number(incrementKg) || 2.5,
     });
   }
 
@@ -68,10 +68,10 @@ export function RoutineExerciseForm({
         {search.query.trim() !== "" && catalogId === null && search.items.length > 0 ? (
           <ul className="mt-1.5 divide-y divide-border rounded-control border border-hairline-strong">
             {search.items.slice(0, 6).map((item) => (
-              <li key={item.id}>
+              <li key={item._id}>
                 <button
                   type="button"
-                  onClick={() => pick(item.name, item.id)}
+                  onClick={() => pick(item.name, item._id)}
                   className="flex min-h-11 w-full items-center px-3 text-left text-meta"
                 >
                   {item.name}

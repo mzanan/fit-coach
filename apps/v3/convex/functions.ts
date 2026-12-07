@@ -73,6 +73,14 @@ export const coachMutation = customMutation(rawInternalMutation, {
   }),
 });
 
+export const cronMutation = customMutation(rawInternalMutation, {
+  args: { userId: v.id("users") },
+  input: async (ctx, { userId }) => ({
+    ctx: withHistory(ctx, await requireUserById(ctx, userId), "cron"),
+    args: {},
+  }),
+});
+
 export function userWrite<Args extends PropertyValidators, Result>(definition: {
   args: Args;
   handler: (ctx: UserMutationCtx, args: ObjectType<Args>) => Result;

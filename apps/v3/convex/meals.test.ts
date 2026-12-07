@@ -19,7 +19,7 @@ describe("meal writes keep mealCount and timesLogged in step", () => {
       category: "lunch",
       day: DAY,
     });
-    expect(first).toMatchObject({ ok: true, firstMeal: true });
+    expect(first).toMatchObject({ ok: true });
     const second = await addMeal(h.asA, itemId);
     expect((await dayOf(h.t, h.userAId, DAY))?.mealCount).toBe(2);
     expect((await itemOf(h.t, itemId))?.timesLogged).toBe(2);
@@ -95,12 +95,13 @@ describe("meal writes keep mealCount and timesLogged in step", () => {
     const items = await h.asA.query(api.catalog.list, {});
     const bowl = items.find((item) => item.isComposable);
     if (!bowl) throw new Error("seed has no composable item");
-    const oily = bowl.components.findIndex(
+    const oily = bowl.components.find(
       (component) => component.fatQuality === "oily",
     );
+    if (!oily) throw new Error("seed bowl has no oily component");
     const result = await h.asA.mutation(api.meals.addComposable, {
       itemId: bowl._id,
-      componentIndexes: [0, oily],
+      componentKeys: [bowl.components[0].key, oily.key],
       category: "dinner",
       day: DAY,
     });
@@ -109,7 +110,7 @@ describe("meal writes keep mealCount and timesLogged in step", () => {
     expect(today.meals[0]).toMatchObject({
       name: bowl.name,
       fatQuality: "oily",
-      proteinG: bowl.components[0].proteinG + bowl.components[oily].proteinG,
+      proteinG: bowl.components[0].proteinG + oily.proteinG,
     });
   });
 

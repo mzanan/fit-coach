@@ -59,6 +59,7 @@ function item(legacyId: string, name = "Bowl"): ImportRow<"catalogItems"> {
     dinnerOnly: false,
     components: [
       {
+        key: "component-1",
         name: "rice",
         groupName: "base",
         sort: 0,
@@ -286,12 +287,27 @@ describe("legacy upserts", () => {
           createdAt,
           exercises: [
             {
+              key: "e1",
               name: "Bench",
               sort: 0,
               exerciseExternalId: "0025",
-              sets: [{ setIndex: 1, reps: 8, perSide: false, isPr: false }],
+              sets: [
+                {
+                  key: "s1",
+                  setIndex: 1,
+                  reps: 8,
+                  perSide: false,
+                  isPr: false,
+                },
+              ],
             },
-            { name: "Mystery", sort: 1, exerciseExternalId: "9999", sets: [] },
+            {
+              key: "e2",
+              name: "Mystery",
+              sort: 1,
+              exerciseExternalId: "9999",
+              sets: [],
+            },
           ],
         },
       ],

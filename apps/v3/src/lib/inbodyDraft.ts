@@ -1,4 +1,4 @@
-import type { InbodyExtraction } from "@/lib/ai/inbody";
+import type { InbodyExtraction } from "@/lib/inbody/extraction";
 import {
   INBODY_NUMERIC_KEYS,
   INBODY_TEXT_KEYS,

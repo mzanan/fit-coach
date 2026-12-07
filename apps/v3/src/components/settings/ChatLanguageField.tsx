@@ -4,12 +4,13 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { updateChatLanguage } from "@/lib/actions/profile";
+import { useProfileMutations } from "@/components/settings/useProfileMutations";
 import { CHAT_LANGUAGE_MAX } from "@/lib/constants";
 import { useAction } from "@/hooks/useAction";
 
 export function ChatLanguageField({ initial }: { initial: string | null }) {
   const { pending, run } = useAction();
+  const { updateChatLanguage } = useProfileMutations();
   const [language, setLanguage] = useState(initial ?? "");
 
   return (

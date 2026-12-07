@@ -32,6 +32,8 @@ import { loadModelRef } from "../model/modelRef";
 import { promptTurn } from "../model/coachSend";
 import { getProfile } from "../model/profiles";
 
+const PUSH_BODY_MAX = 200;
+
 const EARLIER_USER_MESSAGES = 12;
 
 function questionOf(turn: Doc<"coachTurns">, text: string | undefined) {
@@ -230,6 +232,13 @@ export const finish = internalSystemAction({
       daySummary: summary ? JSON.stringify(summary) : undefined,
       failure,
     });
+    if (!turn.ruleBased && turn.outcome === "answered" && answer.trim()) {
+      await ctx.scheduler.runAfter(0, internal.push.sendToUser, {
+        userId: turn.userId,
+        title: "Coach",
+        body: answer.slice(0, PUSH_BODY_MAX),
+      });
+    }
     if (notice && ref) {
       await ctx.runMutation(internal.coach.turns.logEvent, {
         userId: turn.userId,

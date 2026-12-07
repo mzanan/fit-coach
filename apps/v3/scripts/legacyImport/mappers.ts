@@ -109,6 +109,7 @@ export function mapCatalogItems(
     components: [...(byItem.get(row.id) ?? [])]
       .sort(bySortThenId((component) => component.sort))
       .map((component) => ({
+        key: component.id,
         name: component.name,
         groupName: component.group_name,
         sort: component.sort,
@@ -253,6 +254,7 @@ export function mapWorkouts(
     const sort = FIRST_EXERCISE_SORT + position;
     if (sort !== row.sort) renumbered.exercises += 1;
     return {
+      key: row.id,
       name: row.name,
       sort,
       notes: opt(row.notes),
@@ -263,6 +265,7 @@ export function mapWorkouts(
           const setIndex = FIRST_SET_INDEX + index;
           if (setIndex !== set.set_index) renumbered.sets += 1;
           return {
+            key: set.id,
             setIndex,
             reps: opt(set.reps),
             weight: opt(set.weight),

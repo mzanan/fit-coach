@@ -1,14 +1,12 @@
-import type { ModelRef } from "@/lib/ai/aiCredentials";
-import { PROVIDER_LABEL } from "@/lib/ai/options";
-import type { ResolveFailure } from "@/lib/catalogMeal";
-import type { CoachContext } from "@/lib/ai/coachContext";
+import { PROVIDER_LABEL, type AiProvider } from "@/lib/ai/options";
 import { userFacingSnapshotLine } from "@/lib/ai/snapshotText";
+import type { ResolveFailure } from "@/types/catalogMeal";
 
 export function deterministicSnapshotReply(lines: string[]): string {
   return `Add your AI provider key in Settings > AI to enable coaching. Snapshot:\n${lines.map(userFacingSnapshotLine).join("\n")}`;
 }
 
-export function deterministicReply(ctx: CoachContext): string {
+export function deterministicReply(ctx: { lines: string[] }): string {
   return deterministicSnapshotReply(ctx.lines);
 }
 
@@ -56,7 +54,7 @@ function errorParts(error: unknown): ErrorParts {
 }
 
 export function limitErrorReply(
-  provider: ModelRef["provider"],
+  provider: AiProvider,
   error: unknown,
 ): string | null {
   const { status, name, message } = errorParts(error);
@@ -75,7 +73,7 @@ export function limitErrorReply(
 }
 
 export function providerErrorReply(
-  provider: ModelRef["provider"],
+  provider: AiProvider,
   error: unknown,
 ): string {
   const limited = limitErrorReply(provider, error);

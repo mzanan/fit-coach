@@ -1,12 +1,15 @@
 "use client";
 
+import type { Doc } from "@convex/_generated/dataModel";
 import { useMemo, useState } from "react";
 
+import {
+  useMealMutations,
+  type MealAdded,
+} from "@/components/today/useMealMutations";
 import type { ActionFailure } from "@/lib/actionResult";
-import { addMealFromCatalog, repeatMeal } from "@/lib/actions/meals";
-import type { CatalogItemFull } from "@/lib/data/catalog";
-import type { RecentMeal } from "@/lib/data/recentMeals";
 import { hasMacros } from "@/lib/macros";
+import { macrosOf } from "@/lib/mealFields";
 import { normalizeSearch } from "@/lib/search";
 
 export interface PickerItem {
@@ -17,96 +20,101 @@ export interface PickerItem {
   fat_g: number;
   carbs_g: number;
   fat_quality: string | null;
-  action: (category: string, day: string) => Promise<string | ActionFailure>;
+  action: (
+    category: string,
+    day: string,
+  ) => Promise<MealAdded | ActionFailure>;
 }
 
 export function useAddMeal({
   catalog,
   recents,
 }: {
-  catalog: CatalogItemFull[];
-  recents: RecentMeal[];
+  catalog: Doc<"catalogItems">[];
+  recents: Doc<"meals">[];
 }) {
   const [query, setQuery] = useState("");
+  const meals = useMealMutations();
 
   const simpleCatalog = useMemo(
-    () => catalog.filter((c) => !c.is_composable && !c.archived),
+    () => catalog.filter((c) => !c.isComposable && !c.archived),
     [catalog],
   );
   const catalogById = useMemo(
-    () => new Map(catalog.map((c) => [c.id, c])),
+    () => new Map(catalog.map((c) => [c._id, c])),
     [catalog],
   );
 
   const recentItems = useMemo(() => {
     const items: PickerItem[] = [];
     for (const r of recents) {
-      if (r.catalog_item_id) {
-        const item = catalogById.get(r.catalog_item_id);
+      const repeat: PickerItem["action"] = (category, day) =>
+        meals.repeat({ mealId: r._id, category, day });
+      if (r.catalogItemId) {
+        const item = catalogById.get(r.catalogItemId);
         if (!item || item.archived) continue;
-        if (item.is_composable) {
+        if (item.isComposable) {
           items.push({
-            key: `recent:${r.id}`,
+            key: `recent:${r._id}`,
             name: r.name,
-            place: r.place,
-            protein_g: r.protein_g,
-            fat_g: r.fat_g,
-            carbs_g: r.carbs_g,
-            fat_quality: r.fat_quality,
-            action: (category, day) =>
-              repeatMeal({ mealId: r.id, category, day }),
+            place: r.place ?? null,
+            protein_g: r.proteinG,
+            fat_g: r.fatG,
+            carbs_g: r.carbsG,
+            fat_quality: r.fatQuality ?? null,
+            action: repeat,
           });
         } else {
           items.push({
-            key: `recent:${r.id}`,
+            key: `recent:${r._id}`,
             name: item.name,
-            place: item.place,
-            protein_g: r.protein_g,
-            fat_g: r.fat_g,
-            carbs_g: r.carbs_g,
-            fat_quality: item.fat_quality,
-            action: hasMacros(item)
+            place: item.place ?? null,
+            protein_g: r.proteinG,
+            fat_g: r.fatG,
+            carbs_g: r.carbsG,
+            fat_quality: item.fatQuality ?? null,
+            action: hasMacros(macrosOf(item))
               ? (category, day) =>
-                  addMealFromCatalog({ itemId: item.id, category, day })
-              : (category, day) => repeatMeal({ mealId: r.id, category, day }),
+                  meals.addFromCatalog({ itemId: item._id, category, day })
+              : repeat,
           });
         }
       } else {
         items.push({
-          key: `recent:${r.id}`,
+          key: `recent:${r._id}`,
           name: r.name,
-          place: r.place,
-          protein_g: r.protein_g,
-          fat_g: r.fat_g,
-          carbs_g: r.carbs_g,
-          fat_quality: r.fat_quality,
-          action: (category, day) => repeatMeal({ mealId: r.id, category, day }),
+          place: r.place ?? null,
+          protein_g: r.proteinG,
+          fat_g: r.fatG,
+          carbs_g: r.carbsG,
+          fat_quality: r.fatQuality ?? null,
+          action: repeat,
         });
       }
     }
     return items.slice(0, 6);
-  }, [recents, catalogById]);
+  }, [recents, catalogById, meals]);
 
   const recentCatalogIds = useMemo(
-    () => new Set(recents.map((r) => r.catalog_item_id).filter(Boolean)),
+    () => new Set(recents.map((r) => r.catalogItemId).filter(Boolean)),
     [recents],
   );
 
   const catalogItems = useMemo(() => {
     return simpleCatalog
-      .filter((c) => !recentCatalogIds.has(c.id) && hasMacros(c))
+      .filter((c) => !recentCatalogIds.has(c._id) && hasMacros(macrosOf(c)))
       .map((c): PickerItem => ({
-        key: `catalog:${c.id}`,
+        key: `catalog:${c._id}`,
         name: c.name,
-        place: c.place,
-        protein_g: c.protein_g ?? 0,
-        fat_g: c.fat_g ?? 0,
-        carbs_g: c.carbs_g ?? 0,
-        fat_quality: c.fat_quality,
+        place: c.place ?? null,
+        protein_g: c.proteinG ?? 0,
+        fat_g: c.fatG ?? 0,
+        carbs_g: c.carbsG ?? 0,
+        fat_quality: c.fatQuality ?? null,
         action: (category, day) =>
-          addMealFromCatalog({ itemId: c.id, category, day }),
+          meals.addFromCatalog({ itemId: c._id, category, day }),
       }));
-  }, [simpleCatalog, recentCatalogIds]);
+  }, [simpleCatalog, recentCatalogIds, meals]);
 
   const q = normalizeSearch(query);
   const matches = (item: PickerItem) =>

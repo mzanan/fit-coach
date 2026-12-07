@@ -1,11 +1,11 @@
 "use client";
 
+import type { Doc } from "@convex/_generated/dataModel";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { Surface } from "@/components/ui/Surface";
-import type { RoutineExercise } from "@/lib/db/schema";
-import { routineExerciseSummary } from "@/lib/routineSummary";
+import { routineDocSummary } from "@/lib/routineDocSummary";
 
 export function RoutineExerciseRow({
   exercise,
@@ -15,7 +15,7 @@ export function RoutineExerciseRow({
   onMove,
   onDelete,
 }: {
-  exercise: RoutineExercise;
+  exercise: Doc<"routineExercises">;
   isFirst: boolean;
   isLast: boolean;
   onEdit: () => void;
@@ -31,7 +31,7 @@ export function RoutineExerciseRow({
       >
         <p className="truncate text-body">{exercise.name}</p>
         <p className="text-meta text-muted-foreground">
-          {routineExerciseSummary(exercise)}
+          {routineDocSummary(exercise)}
         </p>
         {exercise.notes ? (
           <p className="break-words text-meta text-muted-foreground">{exercise.notes}</p>

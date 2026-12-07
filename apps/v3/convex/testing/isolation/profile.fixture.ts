@@ -14,6 +14,13 @@ const targets = {
 };
 
 export const isolationCases: IsolationCases = {
+  "profile:view": async ({ asA, asB, userBId }) => {
+    await asA.mutation(api.profile.updateTargets, { targets });
+    const theirs = await asB.query(api.profile.view, {});
+    expect(theirs.profile?.userId).toBe(userBId);
+    expect(theirs.targets).toBeNull();
+    expect((await asA.query(api.profile.view, {})).targets).toEqual(targets);
+  },
   "profile:get": async ({ asA, asB, userBId }) => {
     await asA.mutation(api.profile.updateCoachRules, { rules: "a-secret" });
     const theirs = await asB.query(api.profile.get, {});

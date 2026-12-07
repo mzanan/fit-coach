@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ColumnChart } from "@/components/ui/ColumnChart";
 import { Segmented } from "@/components/ui/Segmented";
 import { Surface } from "@/components/ui/Surface";
-import type { MeasurementEntry } from "@/lib/data/bodyMeasurements";
+import type { MeasurementEntry } from "@/types/body";
 import { toColumnPoints } from "@/lib/measurementChart";
 
 const METRICS = [

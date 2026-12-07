@@ -34,6 +34,7 @@ export const writeOp = v.union(
 );
 
 const catalogComponent = v.object({
+  key: v.string(),
   name: v.string(),
   groupName: v.string(),
   sort: v.number(),
@@ -41,6 +42,7 @@ const catalogComponent = v.object({
 });
 
 const workoutSet = v.object({
+  key: v.string(),
   setIndex: v.number(),
   reps: v.optional(v.number()),
   weight: v.optional(v.number()),
@@ -49,6 +51,7 @@ const workoutSet = v.object({
 });
 
 const workoutExercise = v.object({
+  key: v.string(),
   name: v.string(),
   sort: v.number(),
   notes: v.optional(v.string()),
@@ -63,6 +66,7 @@ export default defineSchema({
     email: v.string(),
     name: v.string(),
     createdAt: v.number(),
+    analyticsConsent: v.optional(v.boolean()),
   })
     .index("by_token", ["tokenIdentifier"])
     .index("by_clerk_id", ["clerkId"])

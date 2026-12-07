@@ -1,8 +1,8 @@
-import type { Meal } from "@/lib/db/schema";
+import type { MealRecord } from "@/types/meal";
 
 export type MealDto = ReturnType<typeof toMealDto>;
 
-export function toMealDto(meal: Meal) {
+export function toMealDto(meal: MealRecord) {
   return {
     id: meal.id,
     category: meal.category,

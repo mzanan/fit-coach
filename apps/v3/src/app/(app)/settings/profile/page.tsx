@@ -1,12 +1,7 @@
+import { ProfileSettings } from "@/components/settings/ProfileSettings";
 import { Page } from "@/components/ui/Page";
-import { ProfileForm } from "@/components/settings/ProfileForm";
-import { ensureProfile } from "@/lib/profile";
-import { requireUser } from "@/lib/session";
 
-export default async function ProfileSettingsPage() {
-  const user = await requireUser();
-  const profile = await ensureProfile(user.id);
-
+export default function ProfileSettingsPage() {
   return (
     <Page
       backHref="/settings"
@@ -14,7 +9,7 @@ export default async function ProfileSettingsPage() {
       title="Profile"
       description="Used for body metrics and when your day rolls over."
     >
-      <ProfileForm profile={profile} />
+      <ProfileSettings />
     </Page>
   );
 }

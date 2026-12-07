@@ -94,7 +94,7 @@ export const isolationCases: IsolationCases = {
     await expect(
       h.asB.mutation(api.meals.addComposable, {
         itemId: bowl._id,
-        componentIndexes: [0],
+        componentKeys: [bowl.components[0].key],
         category: "lunch",
         day: DAY,
       }),

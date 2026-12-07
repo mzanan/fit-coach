@@ -1,5 +1,4 @@
 import { KCAL_TOLERANCE, MACRO_TOLERANCE_PCT, type MealCategoryKey } from "@/lib/constants";
-import type { CatalogItem } from "@/lib/db/schema";
 import { caloriesTarget, carbTarget, kcalOf, type Macros } from "@/lib/macros";
 import type { Targets } from "@/lib/targets";
 
@@ -83,10 +82,12 @@ export interface RotationFilter {
   deliveryOnly?: boolean;
 }
 
-export type RotationItem = Pick<
-  CatalogItem,
-  "closed_weekdays" | "dinner_only" | "company" | "delivery"
->;
+export interface RotationItem {
+  closed_weekdays: string | null;
+  dinner_only: boolean;
+  company: string | null;
+  delivery: boolean;
+}
 
 export function filterRotation<T extends RotationItem>(
   items: T[],

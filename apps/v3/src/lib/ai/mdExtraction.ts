@@ -33,13 +33,13 @@ const importedWorkout = z.object({
   exercises: z.array(importedExercise).default([]),
 });
 
-const importedDay = z.object({
+export const importedDay = z.object({
   day: dayString,
   meals: z.array(importedMeal).default([]),
   workout: importedWorkout.nullish(),
 });
 
-const importedCatalogItem = z.object({
+export const importedCatalogItem = z.object({
   name: z.string().min(1),
   place: z.string().nullish(),
   fat_quality: fatQuality.optional(),
@@ -47,7 +47,7 @@ const importedCatalogItem = z.object({
   ...optionalMacroFields,
 });
 
-const importedRule = z.object({
+export const importedRule = z.object({
   key: z.string().min(1),
   value: z.string().min(1),
 });

@@ -30,6 +30,7 @@ import { getLiveOwned, requireLiveOwned } from "./model/ownership";
 import { softDelete } from "./model/tombstones";
 import { parseInput } from "./model/validate";
 import type { UserMutationCtx } from "./model/writeContext";
+import { newKey } from "./model/embeddedKeys";
 
 const BULK_MAX = 500;
 
@@ -80,8 +81,13 @@ function storedFields(data: z.infer<typeof itemFields>) {
   };
 }
 
-function storedComponent(data: z.infer<typeof componentFields>, sort: number) {
+function storedComponent(
+  data: z.infer<typeof componentFields>,
+  sort: number,
+  key: string,
+) {
   return {
+    key,
     name: data.name,
     groupName: data.group_name,
     proteinG: data.protein_g,
@@ -131,14 +137,19 @@ async function composableItem(
   return item;
 }
 
-function componentAt(item: Doc<"catalogItems">, index: number) {
-  if (
-    !Number.isInteger(index) ||
-    index < 0 ||
-    index >= item.components.length
-  ) {
+function componentByKey(item: Doc<"catalogItems">, key: string) {
+  const component = item.components.find((entry) => entry.key === key);
+  if (!component) {
     throw new ConvexError("Not found");
   }
+  return component;
+}
+
+function nextComponentSort(item: Doc<"catalogItems">): number {
+  return item.components.reduce(
+    (max, component) => Math.max(max, component.sort + 1),
+    0,
+  );
 }
 
 export const list = userQuery({
@@ -250,7 +261,11 @@ export const addComponent = userMutation({
     await ctx.db.patch("catalogItems", item._id, {
       components: [
         ...item.components,
-        storedComponent(data, item.components.length),
+        storedComponent(
+          data,
+          nextComponentSort(item),
+          newKey(item.components.map((component) => component.key)),
+        ),
       ],
       updatedAt: Date.now(),
     });
@@ -258,15 +273,15 @@ export const addComponent = userMutation({
 });
 
 export const updateComponent = userMutation({
-  args: { itemId: v.id("catalogItems"), index: v.number(), input: v.any() },
+  args: { itemId: v.id("catalogItems"), key: v.string(), input: v.any() },
   handler: async (ctx, args) => {
     const data = parseInput(componentFields, args.input);
     const item = await requireLiveOwned(ctx, args.itemId, ctx.user._id);
-    componentAt(item, args.index);
+    componentByKey(item, args.key);
     await ctx.db.patch("catalogItems", item._id, {
-      components: item.components.map((component, index) =>
-        index === args.index
-          ? storedComponent(data, component.sort)
+      components: item.components.map((component) =>
+        component.key === args.key
+          ? storedComponent(data, component.sort, component.key)
           : component,
       ),
       updatedAt: Date.now(),
@@ -275,12 +290,14 @@ export const updateComponent = userMutation({
 });
 
 export const removeComponent = userMutation({
-  args: { itemId: v.id("catalogItems"), index: v.number() },
+  args: { itemId: v.id("catalogItems"), key: v.string() },
   handler: async (ctx, args) => {
     const item = await requireLiveOwned(ctx, args.itemId, ctx.user._id);
-    componentAt(item, args.index);
+    componentByKey(item, args.key);
     await ctx.db.patch("catalogItems", item._id, {
-      components: item.components.filter((_, index) => index !== args.index),
+      components: item.components.filter(
+        (component) => component.key !== args.key,
+      ),
       updatedAt: Date.now(),
     });
   },

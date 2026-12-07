@@ -1,7 +1,7 @@
 import type { ModelMessage } from "ai";
 
 import type { MemoryWrite } from "@/lib/ai/coachReceipts";
-import type { WriteOutput } from "@/lib/ai/provider";
+import type { WriteOutput } from "@/types/writeOutput";
 import { CATALOG_SEARCH_TOOL, WRITE_TOOLS } from "@/lib/constants";
 
 export const COACH_CONTEXT_TURNS = 12;

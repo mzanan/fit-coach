@@ -1,16 +1,7 @@
-import { AiEventsList } from "@/components/settings/AiEventsList";
+import { AiEventsView } from "@/components/settings/AiEventsView";
 import { Page } from "@/components/ui/Page";
-import { recentAiEvents } from "@/lib/data/aiEvents";
-import { ensureProfile } from "@/lib/profile";
-import { requireUser } from "@/lib/session";
 
-export default async function AiEventsPage() {
-  const user = await requireUser();
-  const [profile, events] = await Promise.all([
-    ensureProfile(user.id),
-    recentAiEvents(user.id),
-  ]);
-
+export default function AiEventsPage() {
   return (
     <Page
       backHref="/settings/ai"
@@ -18,7 +9,7 @@ export default async function AiEventsPage() {
       title="Activity"
       description="What the AI layer did behind the scenes, most recent first."
     >
-      <AiEventsList events={events} timezone={profile.timezone} />
+      <AiEventsView />
     </Page>
   );
 }

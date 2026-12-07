@@ -11,8 +11,9 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { MacroChips } from "@/components/ui/MacroChips";
 import { Pill } from "@/components/ui/Pill";
-import { archiveCatalogItem, updateCatalogItem } from "@/lib/actions/catalog";
-import type { CatalogItemFull } from "@/lib/data/catalog";
+import { useCatalogMutations } from "@/components/catalog/useCatalogMutations";
+import { macrosOf } from "@/lib/mealFields";
+import type { Doc, Id } from "@convex/_generated/dataModel";
 import { useAction } from "@/hooks/useAction";
 import { parseClosedWeekdays } from "@/lib/mealFit";
 
@@ -22,25 +23,26 @@ export function CatalogItemRow({
   selected = false,
   onToggleSelect,
 }: {
-  item: CatalogItemFull;
+  item: Doc<"catalogItems">;
   selectMode?: boolean;
   selected?: boolean;
-  onToggleSelect?: (id: string) => void;
+  onToggleSelect?: (id: Id<"catalogItems">) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const { pending, run } = useAction();
+  const catalog = useCatalogMutations();
 
   return (
     <div
       className="flex items-start gap-3 px-card py-3.5"
-      onClick={selectMode ? () => onToggleSelect?.(item.id) : undefined}
+      onClick={selectMode ? () => onToggleSelect?.(item._id) : undefined}
       role={selectMode ? "button" : undefined}
     >
       {selectMode ? (
         <Checkbox
           checked={selected}
-          onChange={() => onToggleSelect?.(item.id)}
+          onChange={() => onToggleSelect?.(item._id)}
           aria-label={`Select ${item.name}`}
           className="mt-1 shrink-0"
           onClick={(e) => e.stopPropagation()}
@@ -58,12 +60,12 @@ export function CatalogItemRow({
           <span className="min-w-0 flex-1 truncate text-body font-medium">
             {item.name}
           </span>
-          {item.is_composable ? (
+          {item.isComposable ? (
             <Pill tone="brand" className="shrink-0">
               Build your own
             </Pill>
           ) : null}
-          {item.fat_quality === "oily" ? (
+          {item.fatQuality === "oily" ? (
             <Pill tone="brand" className="shrink-0">
               Oily
             </Pill>
@@ -72,14 +74,14 @@ export function CatalogItemRow({
         {item.place ? (
           <p className="mt-0.5 text-meta text-muted-foreground">{item.place}</p>
         ) : null}
-        {item.is_composable ? (
+        {item.isComposable ? (
           <p className="mt-1.5 text-meta text-muted-foreground">
             {item.components.length === 1
               ? "1 component"
               : `${item.components.length} components`}
           </p>
         ) : (
-          <MacroChips macros={item} className="mt-1.5" />
+          <MacroChips macros={macrosOf(item)} className="mt-1.5" />
         )}
         {item.notes ? (
           <p className="mt-1 line-clamp-1 text-meta text-muted-foreground">
@@ -103,52 +105,36 @@ export function CatalogItemRow({
       <ResponsiveDialog
         open={editing}
         onOpenChange={setEditing}
-        title={item.is_composable ? "Edit build-your-own item" : "Edit item"}
+        title={item.isComposable ? "Edit build-your-own item" : "Edit item"}
       >
         <CatalogForm
           submitLabel="Save changes"
           pending={pending}
-          hideMacros={item.is_composable}
+          hideMacros={item.isComposable}
           initial={{
             name: item.name,
             place: item.place ?? "",
             notes: item.notes ?? "",
-            fat_quality: item.fat_quality ?? "",
-            protein_g: item.protein_g,
-            fat_g: item.fat_g,
-            carbs_g: item.carbs_g,
+            fat_quality: item.fatQuality ?? "",
+            protein_g: item.proteinG ?? null,
+            fat_g: item.fatG ?? null,
+            carbs_g: item.carbsG ?? null,
             delivery: item.delivery,
-            dinner_only: item.dinner_only,
+            dinner_only: item.dinnerOnly,
             company: item.company ?? "",
-            closed_weekdays: parseClosedWeekdays(item.closed_weekdays),
-            auto_day_type: item.auto_day_type ?? "",
-            auto_category: item.auto_category ?? "",
+            closed_weekdays: parseClosedWeekdays(item.closedWeekdays),
+            auto_day_type: item.autoDayType ?? "",
+            auto_category: item.autoCategory ?? "",
           }}
           onSubmit={(v) =>
             run(
-              () =>
-                updateCatalogItem({
-                  id: item.id,
-                  name: v.name,
-                  place: v.place || undefined,
-                  notes: v.notes || undefined,
-                  fat_quality: v.fat_quality || null,
-                  protein_g: item.is_composable ? null : v.protein_g,
-                  fat_g: item.is_composable ? null : v.fat_g,
-                  carbs_g: item.is_composable ? null : v.carbs_g,
-                  delivery: v.delivery,
-                  dinner_only: v.dinner_only,
-                  company: v.company || null,
-                  closed_weekdays: v.closed_weekdays,
-                  auto_day_type: v.auto_day_type || null,
-                  auto_category: v.auto_category || null,
-                }),
+              () => catalog.updateItem(item._id, v, item.isComposable),
               { success: "Item updated", onDone: () => setEditing(false) },
             )
           }
         />
-        {item.is_composable ? (
-          <CatalogComponentsEditor itemId={item.id} components={item.components} />
+        {item.isComposable ? (
+          <CatalogComponentsEditor itemId={item._id} components={item.components} />
         ) : null}
       </ResponsiveDialog>
 
@@ -160,7 +146,7 @@ export function CatalogItemRow({
         confirmLabel="Archive"
         tone="destructive"
         pending={pending}
-        onConfirm={() => run(() => archiveCatalogItem(item.id), { success: "Archived" })}
+        onConfirm={() => run(() => catalog.archiveItem(item._id), { success: "Archived" })}
       />
     </div>
   );

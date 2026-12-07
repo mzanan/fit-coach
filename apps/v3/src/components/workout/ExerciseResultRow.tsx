@@ -5,9 +5,9 @@ import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { MediaPlate } from "@/components/ui/MediaPlate";
 import { Spinner } from "@/components/ui/Spinner";
-import type { ExerciseCatalogOption } from "@/lib/data/exerciseCatalog";
 import { exerciseGifUrl, formatExerciseMeta } from "@/lib/exercises";
 import { staggerDelay } from "@/lib/motion";
+import type { ExerciseOptionData } from "@/lib/workoutView";
 
 export function ExerciseResultRow({
   exercise,
@@ -16,13 +16,13 @@ export function ExerciseResultRow({
   adding,
   onAdd,
 }: {
-  exercise: ExerciseCatalogOption;
+  exercise: ExerciseOptionData;
   index: number;
   added: boolean;
   adding: boolean;
   onAdd: () => void;
 }) {
-  const meta = formatExerciseMeta(exercise.equipment, exercise.target);
+  const meta = formatExerciseMeta(exercise.equipment ?? null, exercise.target ?? null);
 
   return (
     <li
@@ -33,7 +33,7 @@ export function ExerciseResultRow({
       }}
     >
       <MediaPlate
-        src={exerciseGifUrl(exercise.gif_path)}
+        src={exerciseGifUrl(exercise.gifPath)}
         alt={`${exercise.name} demo`}
         size="sm"
         priority={index < 4}

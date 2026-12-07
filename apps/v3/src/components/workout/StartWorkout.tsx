@@ -6,12 +6,10 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Pill } from "@/components/ui/Pill";
 import { Surface } from "@/components/ui/Surface";
-import { startFromRoutine } from "@/lib/actions/routine";
-import { ensureWorkout } from "@/lib/actions/workouts";
+import { useStartWorkout } from "@/components/workout/useStartWorkout";
 import { DEFAULT_SPLIT } from "@/lib/constants";
-import type { TodaysRoutine } from "@/lib/data/routine";
-import { useAction } from "@/hooks/useAction";
 import { routinePrescription } from "@/lib/routineSummary";
+import type { TodaysRoutineData } from "@/lib/workoutView";
 
 export function StartWorkout({
   day,
@@ -22,17 +20,9 @@ export function StartWorkout({
   day: string;
   lastLabel: string | null;
   suggestedSplit: string;
-  routine: TodaysRoutine | null;
+  routine: TodaysRoutineData | null;
 }) {
-  const { pending, run } = useAction();
-
-  function start(label?: string) {
-    run(() => ensureWorkout({ day, label }), { success: "Workout started" });
-  }
-
-  function startRoutine() {
-    run(() => startFromRoutine({ day }), { success: "Workout started" });
-  }
+  const { pending, start, startRoutine } = useStartWorkout(day);
 
   const hasRoutine = Boolean(routine?.label && routine.exercises.length > 0);
 

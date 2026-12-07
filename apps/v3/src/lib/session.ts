@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
 
-import { runAsUser } from "@/lib/db/context";
 import { HOME_PATH } from "@/lib/routeAccess";
 
 export interface SessionUser {
@@ -44,6 +43,6 @@ export function withApiUser<Args extends unknown[]>(
   return async (...args) => {
     const user = await requireApiUser();
     if (user instanceof NextResponse) return user;
-    return runAsUser(user.id, "app", () => handler(user, ...args));
+    return handler(user, ...args);
   };
 }

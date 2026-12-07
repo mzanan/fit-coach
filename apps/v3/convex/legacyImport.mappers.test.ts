@@ -153,6 +153,7 @@ describe("row mappers", () => {
     );
     expect(mapped.components).toEqual([
       {
+        key: "c1",
         name: "part c1",
         groupName: "base",
         sort: 0,
@@ -162,6 +163,7 @@ describe("row mappers", () => {
         alcoholG: 0,
       },
       {
+        key: "c2",
         name: "part c2",
         groupName: "base",
         sort: 1,
@@ -256,13 +258,21 @@ describe("row mappers", () => {
           createdAt: at.getTime(),
           exercises: [
             {
+              key: "e1",
               name: "Bench",
               sort: 0,
               notes: "slow",
               exerciseExternalId: "0025",
               sets: [
-                { setIndex: 1, reps: 8, perSide: false, isPr: false },
                 {
+                  key: "s1",
+                  setIndex: 1,
+                  reps: 8,
+                  perSide: false,
+                  isPr: false,
+                },
+                {
+                  key: "s2",
                   setIndex: 2,
                   reps: 6,
                   weight: 62.5,
@@ -272,9 +282,10 @@ describe("row mappers", () => {
               ],
             },
             {
+              key: "e2",
               name: "Dips",
               sort: 1,
-              sets: [{ setIndex: 1, perSide: true, isPr: false }],
+              sets: [{ key: "s3", setIndex: 1, perSide: true, isPr: false }],
             },
           ],
         },

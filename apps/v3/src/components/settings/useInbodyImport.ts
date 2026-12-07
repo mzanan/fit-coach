@@ -1,18 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { api } from "@convex/_generated/api";
+import { useAction, useMutation } from "convex/react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { unwrap } from "@/lib/actionResult";
-import {
-  commitInbodyScan,
-  importInbodyScan,
-  resolveInbodyDuplicate,
-  type ExistingScan,
-  type SavedScan,
-  type ScanInput,
-} from "@/lib/actions/inbody";
+import { convexErrorText } from "@/lib/convexErrorText";
+import type { ScanInput } from "@/lib/bodyInputs";
+import { checksPassedOf, savedScanOf } from "@/lib/inbodySaved";
+import { uploadImage } from "@/lib/inbodyUpload";
+import type { ExistingScan, SavedScan } from "@/types/inbody";
 import {
   BODY_SEGMENTS,
   INBODY_NUMERIC_KEYS,
@@ -29,10 +26,15 @@ export type FieldStatus = Record<string, "absent" | "illegible" | "suspect">;
 export interface DuplicateScan {
   pending: ScanInput;
   existing: ExistingScan;
+  checksPassed: number;
 }
 
 export function useInbodyImport() {
-  const router = useRouter();
+  const generateUploadUrl = useMutation(api.bodyScans.generateUploadUrl);
+  const importScan = useAction(api.inbody.importScan);
+  const commitScan = useMutation(api.bodyScans.commit);
+  const resolveDuplicateScan = useMutation(api.bodyScans.resolveDuplicate);
+  const localPreview = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<SavedScan | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateScan | null>(null);
@@ -43,7 +45,13 @@ export function useInbodyImport() {
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<FieldStatus>({});
 
+  function dropLocalPreview() {
+    if (localPreview.current) URL.revokeObjectURL(localPreview.current);
+    localPreview.current = null;
+  }
+
   function reset() {
+    dropLocalPreview();
     setSaved(null);
     setDuplicate(null);
     setDraft(null);
@@ -59,26 +67,43 @@ export function useInbodyImport() {
     reset();
     try {
       const image = await compressImage(file);
-      const form = new FormData();
-      form.append("image", image, file.name || "inbody.jpg");
-      const result = unwrap(await importInbodyScan(form));
+      const contentType = image.type || file.type || "image/jpeg";
+      const storageId = await uploadImage(
+        await generateUploadUrl(),
+        image,
+        contentType,
+      );
+      const result = await importScan({
+        storageId,
+        fileName: image === file ? file.name : "inbody.jpg",
+        contentType,
+      });
 
       if (result.status === "saved") {
         setSaved(result.saved);
-        router.refresh();
         return;
       }
 
       if (result.status === "duplicate") {
-        setDuplicate({ pending: result.pending, existing: result.existing });
+        setDuplicate({
+          pending: result.pending,
+          existing: result.existing,
+          checksPassed: result.checksPassed,
+        });
         return;
+      }
+
+      if (result.preview) {
+        setPreview(result.preview);
+      } else {
+        localPreview.current = URL.createObjectURL(image);
+        setPreview(localPreview.current);
       }
 
       setDraft(toDraft(result.extraction));
       setSegmental(result.extraction.segmental ?? null);
       setWarnings(result.extraction.warnings ?? []);
       setReason(result.reason);
-      setPreview(result.image);
       setStatus({
         ...Object.fromEntries(
           (result.extraction.absent ?? []).map((k) => [k, "absent" as const]),
@@ -94,7 +119,12 @@ export function useInbodyImport() {
         ),
       });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not read the sheet");
+      toast.error(
+        convexErrorText(
+          e,
+          e instanceof Error ? e.message : "Could not read the sheet",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -132,7 +162,7 @@ export function useInbodyImport() {
         return raw ? Number(raw) : null;
       };
       const str = (value: string) => (value.trim() === "" ? null : value.trim());
-      const result = await commitInbodyScan({
+      const scan = {
         taken_at: draft.taken_at,
         notes: str(draft.notes),
         segmental: hasSegmental() ? JSON.stringify(segmental) : null,
@@ -140,20 +170,29 @@ export function useInbodyImport() {
         ...Object.fromEntries(
           INBODY_TEXT_KEYS.map((key) => [key, str(draft.texts[key] ?? "")]),
         ),
-      });
+      } as ScanInput;
+      const checksPassed = checksPassedOf(scan, hasSegmental() ? segmental : null);
+      const result = await commitScan({ scan });
 
       if (result.status === "duplicate") {
-        setDuplicate({ pending: result.pending, existing: result.existing });
+        setDuplicate({ pending: scan, existing: result.existing, checksPassed });
         setDraft(null);
+        dropLocalPreview();
+        setPreview(null);
         return;
       }
 
-      setSaved(result.saved);
+      setSaved(savedScanOf(scan, checksPassed));
       setDraft(null);
+      dropLocalPreview();
       setPreview(null);
-      router.refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save the scan");
+      toast.error(
+        convexErrorText(
+          e,
+          e instanceof Error ? e.message : "Could not save the scan",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -163,17 +202,21 @@ export function useInbodyImport() {
     if (!duplicate) return;
     setBusy(true);
     try {
-      const result = await resolveInbodyDuplicate(
-        duplicate.pending,
+      await resolveDuplicateScan({
+        scan: duplicate.pending,
         mode,
-        duplicate.existing.id,
-      );
+        scanId: duplicate.existing.id,
+      });
+      setSaved(savedScanOf(duplicate.pending, duplicate.checksPassed));
       setDuplicate(null);
-      setSaved(result);
       toast.success(mode === "replace" ? "Scan replaced" : "Saved as a new scan");
-      router.refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save the scan");
+      toast.error(
+        convexErrorText(
+          e,
+          e instanceof Error ? e.message : "Could not save the scan",
+        ),
+      );
     } finally {
       setBusy(false);
     }

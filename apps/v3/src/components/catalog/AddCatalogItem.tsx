@@ -7,7 +7,7 @@ import { CatalogForm } from "@/components/catalog/CatalogForm";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { Button } from "@/components/ui/Button";
 import { Fab } from "@/components/ui/Fab";
-import { createCatalogItem } from "@/lib/actions/catalog";
+import { useCatalogMutations } from "@/components/catalog/useCatalogMutations";
 import { hasMacros } from "@/lib/macros";
 import { useAction } from "@/hooks/useAction";
 
@@ -18,6 +18,7 @@ export function AddCatalogItem({
 }) {
   const [open, setOpen] = useState(false);
   const { pending, run } = useAction();
+  const catalog = useCatalogMutations();
 
   return (
     <>
@@ -38,22 +39,7 @@ export function AddCatalogItem({
           pending={pending}
           onSubmit={(v) =>
             run(
-              () =>
-                createCatalogItem({
-                  name: v.name,
-                  place: v.place || undefined,
-                  notes: v.notes || undefined,
-                  fat_quality: v.fat_quality || null,
-                  protein_g: v.protein_g,
-                  fat_g: v.fat_g,
-                  carbs_g: v.carbs_g,
-                  delivery: v.delivery,
-                  dinner_only: v.dinner_only,
-                  company: v.company || null,
-                  closed_weekdays: v.closed_weekdays,
-                  auto_day_type: v.auto_day_type || null,
-                  auto_category: v.auto_category || null,
-                }),
+              () => catalog.createItem(v),
               {
                 success: hasMacros(v)
                   ? "Saved to catalog"

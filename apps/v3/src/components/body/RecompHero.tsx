@@ -1,14 +1,14 @@
 import { Pill } from "@/components/ui/Pill";
 import { Surface } from "@/components/ui/Surface";
-import type { ScanDelta } from "@/lib/data/bodyScans";
-import type { BodyScan } from "@/lib/db/schema";
+import type { Doc } from "@convex/_generated/dataModel";
 import { scanVerdict, signed } from "@/lib/scanVerdict";
+import type { ScanDelta } from "@/types/body";
 
 export function RecompHero({
   latest,
   delta,
 }: {
-  latest: BodyScan;
+  latest: Doc<"bodyScans">;
   delta: ScanDelta | null;
 }) {
   if (!delta) {
@@ -19,22 +19,22 @@ export function RecompHero({
             <p className="eyebrow">Body fat</p>
             <p className="mt-2 flex items-baseline gap-2">
               <span className="num text-hero font-semibold tracking-(--tracking-hero)">
-                {latest.body_fat_pct ?? "--"}
+                {latest.bodyFatPct ?? "--"}
               </span>
               <span className="text-meta text-faint">%</span>
             </p>
           </div>
-          {latest.inbody_score != null ? (
+          {latest.inbodyScore != null ? (
             <Pill tone="brand">
-              <span className="num">{latest.inbody_score}</span> score
+              <span className="num">{latest.inbodyScore}</span> score
             </Pill>
           ) : null}
         </div>
         <p className="mt-3 text-meta text-muted-foreground">
           Skeletal muscle{" "}
-          <span className="num">{latest.skeletal_muscle_kg ?? "--"}</span> kg
+          <span className="num">{latest.skeletalMuscleKg ?? "--"}</span> kg
           <span className="mx-1.5 text-faint">·</span>
-          Weight <span className="num">{latest.weight_kg ?? "--"}</span> kg
+          Weight <span className="num">{latest.weightKg ?? "--"}</span> kg
         </p>
         <p className="mt-4 text-meta text-faint">
           First scan. Import another in 4 weeks to see the trend.
@@ -44,16 +44,16 @@ export function RecompHero({
   }
 
   const lead =
-    delta.skeletal_muscle_kg != null
+    delta.skeletalMuscleKg != null
       ? {
           label: "Skeletal muscle",
-          value: delta.skeletal_muscle_kg,
+          value: delta.skeletalMuscleKg,
           unit: "kg",
         }
-      : delta.body_fat_pct != null
-        ? { label: "Body fat", value: delta.body_fat_pct, unit: "%" }
-        : delta.weight_kg != null
-          ? { label: "Weight", value: delta.weight_kg, unit: "kg" }
+      : delta.bodyFatPct != null
+        ? { label: "Body fat", value: delta.bodyFatPct, unit: "%" }
+        : delta.weightKg != null
+          ? { label: "Weight", value: delta.weightKg, unit: "kg" }
           : null;
 
   if (!lead) {
@@ -83,13 +83,13 @@ export function RecompHero({
       <p className="mt-3 text-meta text-muted-foreground">
         Body fat{" "}
         <span className="num">
-          {delta.body_fat_kg != null ? signed(delta.body_fat_kg) : "--"}
+          {delta.bodyFatKg != null ? signed(delta.bodyFatKg) : "--"}
         </span>{" "}
         kg
         <span className="mx-1.5 text-faint">·</span>
         Weight{" "}
         <span className="num">
-          {delta.weight_kg != null ? signed(delta.weight_kg) : "--"}
+          {delta.weightKg != null ? signed(delta.weightKg) : "--"}
         </span>{" "}
         kg
       </p>

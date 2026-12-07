@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Segmented } from "@/components/ui/Segmented";
-import { updateDiningMode } from "@/lib/actions/profile";
+import { useProfileMutations } from "@/components/settings/useProfileMutations";
 import { useAction } from "@/hooks/useAction";
 
 const OPTIONS = [
@@ -13,6 +13,7 @@ const OPTIONS = [
 
 export function DiningModeField({ initial }: { initial: string | null }) {
   const { pending, run } = useAction();
+  const { updateDiningMode } = useProfileMutations();
   const [mode, setMode] = useState(initial ?? "");
 
   return (

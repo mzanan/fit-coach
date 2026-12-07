@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import { setup } from "./testing/harness.fixture";
 import { createItem, itemOf } from "./testing/mealData.fixture";
+import { componentKey } from "./testing/embeddedKeys.fixture";
 
 describe("catalog", () => {
   it("requires auto_category with auto_day_type", async () => {
@@ -74,12 +75,12 @@ describe("catalog", () => {
     });
     await h.asA.mutation(api.catalog.updateComponent, {
       itemId: bowl._id,
-      index: count,
+      key: await componentKey(h, bowl._id, count),
       input: { ...component, protein_g: 14 },
     });
     await h.asA.mutation(api.catalog.removeComponent, {
       itemId: bowl._id,
-      index: 0,
+      key: await componentKey(h, bowl._id, 0),
     });
     const after = await itemOf(h.t, bowl._id);
     expect(after?.components).toHaveLength(count);

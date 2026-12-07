@@ -3,7 +3,8 @@ import { formatInTimeZone } from "date-fns-tz";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Pill } from "@/components/ui/Pill";
 import { Surface } from "@/components/ui/Surface";
-import { eventDetailText, type AiEvent } from "@/lib/data/aiEvents";
+import { eventDetailText } from "@/lib/aiEventDetail";
+import type { AiEvent } from "@/types/aiEvents";
 
 const KIND_LABEL: Record<AiEvent["kind"], string> = {
   write_requested_unresolved: "Write not confirmed",
@@ -61,7 +62,7 @@ export function AiEventsList({
       {events.map((event) => {
         const detail = eventDetailText(event);
         return (
-          <div key={event.id} className="flex items-start gap-3 px-card py-3.5">
+          <div key={event._id} className="flex items-start gap-3 px-card py-3.5">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <Pill tone={KIND_TONE[event.kind]}>{labelFor(event)}</Pill>
@@ -78,7 +79,7 @@ export function AiEventsList({
               ) : null}
             </div>
             <span className="shrink-0 text-meta text-muted-foreground">
-              {formatInTimeZone(event.created_at, timezone, "d MMM, HH:mm")}
+              {formatInTimeZone(event.createdAt, timezone, "d MMM, HH:mm")}
             </span>
           </div>
         );

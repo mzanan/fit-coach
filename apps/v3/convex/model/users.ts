@@ -35,7 +35,7 @@ export async function requireUserById(
 
 export async function upsertCurrentUser(
   ctx: MutationCtx,
-  { analyticsConsent = false }: { analyticsConsent?: boolean } = {},
+  { analyticsConsent }: { analyticsConsent?: boolean } = {},
 ): Promise<Doc<"users">> {
   const identity = await requireIdentity(ctx);
   const email = identity.email ?? "";
@@ -48,6 +48,7 @@ export async function upsertCurrentUser(
       email,
       name,
       createdAt: Date.now(),
+      analyticsConsent: analyticsConsent ?? false,
     });
     const created = await ctx.db.get(userId);
     if (!created) throw new ConvexError("User insert failed");
@@ -58,9 +59,18 @@ export async function upsertCurrentUser(
     });
     return created;
   }
-  if (existing.email !== email || existing.name !== name) {
-    await ctx.db.patch(existing._id, { email, name });
-    return { ...existing, email, name };
+  const consent = analyticsConsent ?? existing.analyticsConsent;
+  if (
+    existing.email !== email ||
+    existing.name !== name ||
+    existing.analyticsConsent !== consent
+  ) {
+    await ctx.db.patch(existing._id, {
+      email,
+      name,
+      analyticsConsent: consent,
+    });
+    return { ...existing, email, name, analyticsConsent: consent };
   }
   return existing;
 }

@@ -1,7 +1,7 @@
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Surface } from "@/components/ui/Surface";
 import { measurementTypeLabel, measurementUnit } from "@/lib/constants";
-import type { MeasurementEntry } from "@/lib/data/bodyMeasurements";
+import type { MeasurementEntry } from "@/types/body";
 import { formatDayLabel } from "@/lib/dates";
 
 export function MeasurementHistory({
@@ -31,7 +31,7 @@ export function MeasurementHistory({
           <div className="min-w-0">
             <p className="text-body">{measurementTypeLabel(entry.type)}</p>
             <p className="text-meta text-muted-foreground">
-              {formatDayLabel(entry.logical_day, today)}
+              {formatDayLabel(entry.logicalDay, today)}
             </p>
           </div>
           <span className="num shrink-0 text-body font-medium">

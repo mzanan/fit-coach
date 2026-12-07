@@ -1,12 +1,17 @@
-import type { RoutineExercise } from "@/lib/db/schema";
+type PrescriptionFields = {
+  target_sets: number;
+  target_reps: number;
+  reps_max: number | null;
+  target_seconds: number | null;
+  target_rir: number | null;
+  rest_seconds: number | null;
+};
 
-type PrescriptionFields = Pick<
-  RoutineExercise,
-  "target_sets" | "target_reps" | "reps_max" | "target_seconds" | "target_rir" | "rest_seconds"
->;
-
-type SummaryFields = PrescriptionFields &
-  Pick<RoutineExercise, "current_weight" | "per_side" | "increment_kg">;
+type SummaryFields = PrescriptionFields & {
+  current_weight: number | null;
+  per_side: boolean;
+  increment_kg: number;
+};
 
 function formatRest(seconds: number): string {
   if (seconds < 60 || seconds % 60 !== 0) return `${seconds}s rest`;

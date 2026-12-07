@@ -1,8 +1,8 @@
 import type { GenericDatabaseReader, WithoutSystemFields } from "convex/server";
-import type { Meal } from "@/lib/db/schema";
 import type { MealPatch } from "@/lib/mealEdit";
 import { round } from "@/lib/utils";
 import type { LoggedMeal } from "@/lib/writeChecks";
+import type { MealRecord } from "@/types/meal";
 import type { DataModel, Doc, Id } from "../_generated/dataModel";
 import { activeItems, resolveCatalogMeal, type ResolvedMeal } from "./catalog";
 import { createDay, findDay } from "./days";
@@ -16,7 +16,7 @@ export type MealFields = Omit<
   "userId" | "createdAt" | "legacyId" | "deletedAt"
 >;
 
-export function mealRow(meal: Doc<"meals">): Meal {
+export function mealRow(meal: Doc<"meals">): MealRecord {
   return {
     id: meal._id,
     user_id: meal.userId,

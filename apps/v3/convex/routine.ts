@@ -13,6 +13,7 @@ import {
 import { firstLive, liveOnly, softDelete } from "./model/tombstones";
 import { parseInput } from "./model/validate";
 import { getOrCreateWorkout } from "./model/workouts";
+import { newKeys } from "./model/embeddedKeys";
 
 const nullableNumber = v.union(v.number(), v.null());
 
@@ -175,9 +176,11 @@ export const startFromRoutine = userMutation({
     if (workout && workout.exercises.length === 0) {
       const resolve = exerciseResolver(ctx);
       const added = [];
+      const keys = newKeys(routine.exercises.length);
       for (const [sort, exercise] of routine.exercises.entries()) {
         const resolved = await resolve(exercise.name);
         added.push({
+          key: keys[sort],
           name: resolved.name,
           sort,
           exerciseCatalogId: resolved.catalogId ?? undefined,

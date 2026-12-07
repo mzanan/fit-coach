@@ -2,7 +2,7 @@ import { AlertCircle, Clock } from "lucide-react";
 
 import { Surface } from "@/components/ui/Surface";
 import { formatDayLabel } from "@/lib/dates";
-import type { ReminderItem } from "@/lib/reminders";
+import type { ReminderItem } from "@/lib/reminderSchedule";
 import { cn } from "@/lib/utils";
 
 export function ReminderBanner({

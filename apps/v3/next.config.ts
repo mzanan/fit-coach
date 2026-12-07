@@ -1,4 +1,3 @@
-import { withWorkflow } from "workflow/next";
 import type { NextConfig } from "next";
 import { posthogRewrites, trailingSlashRedirect } from "./src/lib/analytics";
 
@@ -44,4 +43,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withWorkflow(nextConfig);
+export default nextConfig;

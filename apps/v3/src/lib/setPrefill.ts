@@ -1,14 +1,26 @@
-import type { WorkoutSet } from "@/lib/db/schema";
 import type { HistorySet } from "@/lib/workoutHistory";
+import type { WorkoutSetViewData } from "@/lib/workoutView";
 
 export function prefillFrom(
-  lastCurrentSet: WorkoutSet | null,
+  lastCurrentSet: WorkoutSetViewData | null,
   lastSessionTop: HistorySet | null,
 ) {
-  const source = lastCurrentSet ?? lastSessionTop;
+  const source = lastCurrentSet
+    ? {
+        reps: lastCurrentSet.reps,
+        weight: lastCurrentSet.weight,
+        perSide: lastCurrentSet.perSide,
+      }
+    : lastSessionTop
+      ? {
+          reps: lastSessionTop.reps,
+          weight: lastSessionTop.weight,
+          perSide: lastSessionTop.per_side,
+        }
+      : null;
   return {
     reps: source?.reps != null ? String(source.reps) : "",
     weight: source?.weight != null ? String(source.weight) : "",
-    perSide: source?.per_side ?? false,
+    perSide: source?.perSide ?? false,
   };
 }

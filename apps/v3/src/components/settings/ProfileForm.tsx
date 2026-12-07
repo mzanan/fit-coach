@@ -1,5 +1,6 @@
 "use client";
 
+import type { Doc } from "@convex/_generated/dataModel";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -7,32 +8,32 @@ import { Field, Input, Label } from "@/components/ui/Input";
 import { NumberField } from "@/components/ui/NumberField";
 import { Segmented } from "@/components/ui/Segmented";
 import { Surface } from "@/components/ui/Surface";
-import { updateProfileSettings } from "@/lib/actions/profile";
-import type { Profile } from "@/lib/db/schema";
+import { useProfileMutations } from "@/components/settings/useProfileMutations";
 import { useAction } from "@/hooks/useAction";
 
-export function ProfileForm({ profile }: { profile: Profile }) {
+export function ProfileForm({ profile }: { profile: Doc<"profiles"> }) {
   const { pending, run } = useAction();
+  const { updateSettings } = useProfileMutations();
   const [sex, setSex] = useState(profile.sex);
   const [birthYear, setBirthYear] = useState(
-    profile.birth_year ? String(profile.birth_year) : "",
+    profile.birthYear ? String(profile.birthYear) : "",
   );
   const [height, setHeight] = useState(
-    profile.height_cm ? String(profile.height_cm) : "",
+    profile.heightCm ? String(profile.heightCm) : "",
   );
   const [timezone, setTimezone] = useState(profile.timezone);
-  const [cutoff, setCutoff] = useState(String(profile.day_cutoff_hour));
+  const [cutoff, setCutoff] = useState(String(profile.dayCutoffHour));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     run(
       () =>
-        updateProfileSettings({
+        updateSettings({
           sex: sex === "female" ? "female" : "male",
-          birth_year: birthYear === "" ? null : Number(birthYear),
-          height_cm: height === "" ? null : Number(height),
+          birthYear: birthYear === "" ? null : Number(birthYear),
+          heightCm: height === "" ? null : Number(height),
           timezone: timezone.trim(),
-          day_cutoff_hour: Number(cutoff),
+          dayCutoffHour: Number(cutoff),
         }),
       { success: "Profile saved" },
     );
