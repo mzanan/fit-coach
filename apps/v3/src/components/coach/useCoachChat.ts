@@ -2,7 +2,7 @@
 
 import { useUIMessages } from "@convex-dev/agent/react";
 import { api } from "@convex/_generated/api";
-import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -11,14 +11,15 @@ import type { ReasoningEffort } from "@/lib/ai/options";
 import { cookieGrantsConsent } from "@/lib/consentCookie";
 import { convexErrorText } from "@/lib/convexErrorText";
 import { coachChatView, THINKING_STATUS } from "@/lib/coachTurnView";
+import { useAccountReady } from "@/hooks/useAccountReady";
 
 export type { CoachBubble as ChatBubble } from "@/lib/coachTurnView";
 
 const INITIAL_MESSAGES = 100;
 
 export function useCoachChat() {
-  const { isAuthenticated } = useConvexAuth();
-  const authed = isAuthenticated ? {} : "skip";
+  const ready = useAccountReady();
+  const authed = ready ? {} : "skip";
   const threadId = useQuery(api.coach.chat.thread, authed);
   const threadArgs = threadId ? { threadId } : "skip";
   const messages = useUIMessages(api.coach.chat.messages, threadArgs, {

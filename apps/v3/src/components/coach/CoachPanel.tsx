@@ -177,7 +177,9 @@ export function CoachPanel() {
         />
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {chat.diningMode === null ? <DiningModeAsk /> : null}
+        {chat.hasAi === true && chat.diningMode === null ? (
+          <DiningModeAsk />
+        ) : null}
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto fade-r [scrollbar-width:none] sm:flex-wrap">
             {weeklySummaryLabel ? (

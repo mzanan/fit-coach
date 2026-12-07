@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useConvex, useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useConvex, useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -44,6 +44,7 @@ export type {
   PreviewRule,
   PreviewWorkout,
 } from "@/lib/importPreview";
+import { useAccountReady } from "@/hooks/useAccountReady";
 
 export interface Attachment {
   id: string;
@@ -68,10 +69,9 @@ export function useMdImport() {
   const [localError, setLocalError] = useState<string | null>(null);
   const handledRun = useRef<string | null>(null);
 
-  const { isAuthenticated } = useConvexAuth();
-  const run = useQuery(api.mdImport.current, isAuthenticated ? {} : "skip");
-  const files =
-    useQuery(api.importFiles.list, isAuthenticated ? {} : "skip") ?? NO_FILES;
+  const ready = useAccountReady();
+  const run = useQuery(api.mdImport.current, ready ? {} : "skip");
+  const files = useQuery(api.importFiles.list, ready ? {} : "skip") ?? NO_FILES;
   const generateUploadUrl = useMutation(api.mdImport.generateUploadUrl);
   const startRun = useMutation(api.mdImport.start);
   const forgetRun = useMutation(api.mdImport.forget);

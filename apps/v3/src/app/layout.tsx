@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
 
 import { ConvexClerkProvider } from "@/components/convexAuth/ConvexClerkProvider";
-import { ConvexUserSync } from "@/components/convexAuth/ConvexUserSync";
+import { ConvexAccountProvider } from "@/components/convexAuth/ConvexAccountProvider";
 import { Providers } from "@/components/providers";
 import { ServiceWorkerRegister } from "@/components/pwa/serviceWorkerRegister";
 
@@ -69,8 +69,9 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col overflow-x-clip">
         <ClerkProvider>
           <ConvexClerkProvider convexUrl={convexUrl()}>
-            <ConvexUserSync />
-            <Providers>{children}</Providers>
+            <ConvexAccountProvider>
+              <Providers>{children}</Providers>
+            </ConvexAccountProvider>
           </ConvexClerkProvider>
         </ClerkProvider>
         <ServiceWorkerRegister />

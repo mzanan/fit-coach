@@ -2,9 +2,10 @@ import type { ModelRef } from "@/lib/ai/aiCredentials";
 import { PROVIDER_LABEL } from "@/lib/ai/options";
 import type { ResolveFailure } from "@/lib/catalogMeal";
 import type { CoachContext } from "@/lib/ai/coachContext";
+import { userFacingSnapshotLine } from "@/lib/ai/snapshotText";
 
 export function deterministicSnapshotReply(lines: string[]): string {
-  return `Add your AI provider key in Settings > AI to enable coaching. Snapshot:\n${lines.join("\n")}`;
+  return `Add your AI provider key in Settings > AI to enable coaching. Snapshot:\n${lines.map(userFacingSnapshotLine).join("\n")}`;
 }
 
 export function deterministicReply(ctx: CoachContext): string {
@@ -21,7 +22,8 @@ export function failedAfterWriteReply(): string {
 
 const MODEL_UNAVAILABLE =
   /\bmodel\b[\s\S]{0,40}(not found|not granted|does not exist|unknown|not available|unavailable|not supported)|\b(unknown|invalid|unsupported) model\b/i;
-const KEY_REJECTED = /api[ _-]?key|unauthori[sz]ed|authentication|invalid[ _]key/i;
+const KEY_REJECTED =
+  /api[ _-]?key|unauthori[sz]ed|authentication|invalid[ _]key/i;
 
 interface ErrorParts {
   status: number | undefined;
@@ -31,7 +33,9 @@ interface ErrorParts {
 
 function errorParts(error: unknown): ErrorParts {
   const source = (error as { lastError?: unknown } | null)?.lastError ?? error;
-  const record = (typeof source === "object" && source !== null ? source : {}) as {
+  const record = (
+    typeof source === "object" && source !== null ? source : {}
+  ) as {
     statusCode?: unknown;
     code?: unknown;
     name?: unknown;
@@ -46,7 +50,8 @@ function errorParts(error: unknown): ErrorParts {
   return {
     status,
     name: typeof record.name === "string" ? record.name : "",
-    message: typeof record.message === "string" ? record.message : String(source),
+    message:
+      typeof record.message === "string" ? record.message : String(source),
   };
 }
 
@@ -77,10 +82,17 @@ export function providerErrorReply(
   if (limited) return limited;
   const { status, message } = errorParts(error);
   const label = PROVIDER_LABEL[provider];
-  if (status === 404 || (status !== undefined && status < 500 && MODEL_UNAVAILABLE.test(message))) {
+  if (
+    status === 404 ||
+    (status !== undefined && status < 500 && MODEL_UNAVAILABLE.test(message))
+  ) {
     return `${label} does not offer the selected model to your key. Pick another one in Settings > AI. Nothing was read or written.`;
   }
-  if (status === 401 || status === 403 || (status === 400 && KEY_REJECTED.test(message))) {
+  if (
+    status === 401 ||
+    status === 403 ||
+    (status === 400 && KEY_REJECTED.test(message))
+  ) {
     return `${label} rejected your key. Check it in Settings > AI. Nothing was read or written.`;
   }
   if (status === 400) {
@@ -149,7 +161,8 @@ export function latestTurn(
   chatLanguage: string | null | undefined,
 ): string {
   const asked = question?.trim();
-  if (asked) return replyLanguage ? `${asked}\n\n(Reply in ${replyLanguage}.)` : asked;
+  if (asked)
+    return replyLanguage ? `${asked}\n\n(Reply in ${replyLanguage}.)` : asked;
   const language = chatLanguage?.trim();
   return language ? `${askOf()}\n\nReply in ${language}.` : askOf();
 }

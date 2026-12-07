@@ -2,8 +2,18 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { categoryLabel, fatigueTimeLabel, measurementUnit } from "@/lib/constants";
-import { dayConfig, daysSinceMonday, shiftDay, todayLogicalDay, type DayConfig } from "@/lib/dates";
+import {
+  categoryLabel,
+  fatigueTimeLabel,
+  measurementUnit,
+} from "@/lib/constants";
+import {
+  dayConfig,
+  daysSinceMonday,
+  shiftDay,
+  todayLogicalDay,
+  type DayConfig,
+} from "@/lib/dates";
 import { getLatestMeasurement } from "@/lib/data/bodyMeasurements";
 import { recentScans } from "@/lib/data/bodyScans";
 import { getWeekDays } from "@/lib/data/days";
@@ -16,6 +26,7 @@ import type { Profile } from "@/lib/db/schema";
 import { caloriesTarget, kcalOf } from "@/lib/macros";
 import { targetsOf } from "@/lib/targets";
 import { round } from "@/lib/utils";
+import { TARGETS_NOT_SET_MODEL_LINE } from "@/lib/ai/snapshotText";
 
 const { meals } = schema;
 
@@ -51,15 +62,18 @@ export async function buildContext(
   }
   const loggedDays = byDay.size;
   const proteinHit = targets
-    ? [...byDay.values()].filter((p) => p >= targets.protein_target * 0.9).length
+    ? [...byDay.values()].filter((p) => p >= targets.protein_target * 0.9)
+        .length
     : null;
 
   const targetsLine = targets
     ? (() => {
-        const carbsTarget = dayData.isGymDay ? targets.carbs_gym : targets.carbs_rest;
+        const carbsTarget = dayData.isGymDay
+          ? targets.carbs_gym
+          : targets.carbs_rest;
         return `Targets: protein ${targets.protein_target}g, fat ${targets.fat_min}-${targets.fat_max}g (floor ${targets.fat_floor}g), carbs ${carbsTarget}g (${dayData.isGymDay ? "gym" : "rest"} day), calories ${caloriesTarget(targets, dayData.isGymDay)}.`;
       })()
-    : "Targets: NOT SET. The user has not defined daily targets yet. Do not assume any numbers; help them set targets with set_targets (protein, fat floor/min/max, carbs gym/rest, calories gym/rest) before giving any adherence verdict.";
+    : TARGETS_NOT_SET_MODEL_LINE;
 
   const t = dayData.totals;
   const totalsLine = `Today (${today}, ${dayData.isGymDay ? "gym" : "rest"} day) totals: protein ${round(t.protein_g)}g, fat ${round(t.fat_g)}g, carbs ${round(t.carbs_g)}g, calories ${round(kcalOf(t))}.`;
@@ -114,9 +128,7 @@ export async function buildReminderLines(
   if (!reminders.length) return [];
   return reminders.map((reminder) => {
     const statusText =
-      reminder.status === "overdue"
-        ? "overdue"
-        : `due ${reminder.due_day}`;
+      reminder.status === "overdue" ? "overdue" : `due ${reminder.due_day}`;
     const lastText = reminder.last_day ? `, last ${reminder.last_day}` : "";
     return `Reminder (${statusText}): ${reminder.label}${lastText}.`;
   });
@@ -183,4 +195,3 @@ export async function buildScanLines(userId: string): Promise<string[]> {
   const day = scan.taken_at.toISOString().slice(0, 10);
   return [`Latest InBody scan (${day}): ${parts.join(", ")}.`];
 }
-
