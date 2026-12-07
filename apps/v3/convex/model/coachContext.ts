@@ -18,6 +18,7 @@ import { listMemoryFiles } from "./memory";
 import { dayConfigOf, getProfile } from "./profiles";
 import { activeRules } from "./rules";
 import { liveOnly } from "./tombstones";
+import { TARGETS_NOT_SET_MODEL_LINE } from "@/lib/ai/snapshotText";
 
 export function coachToday(profile: Doc<"profiles"> | null): string {
   return todayLogicalDay(dayConfigOf(profile));
@@ -187,7 +188,7 @@ export async function coachSnapshotLines(
   const kind = day.isGymDay ? "gym" : "rest";
   const targetsLine = targets
     ? `Targets: protein ${targets.protein_target}g, fat ${targets.fat_min}-${targets.fat_max}g (floor ${targets.fat_floor}g), carbs ${day.isGymDay ? targets.carbs_gym : targets.carbs_rest}g (${kind} day), calories ${caloriesTarget(targets, day.isGymDay)}.`
-    : "Targets: NOT SET. The user has not defined daily targets yet. Do not assume any numbers; help them set targets with set_targets (protein, fat floor/min/max, carbs gym/rest, calories gym/rest) before giving any adherence verdict.";
+    : TARGETS_NOT_SET_MODEL_LINE;
   const totals = day.totals;
   const totalsLine = `Today (${today}, ${kind} day) totals: protein ${round(totals.protein_g)}g, fat ${round(totals.fat_g)}g, carbs ${round(totals.carbs_g)}g, calories ${round(kcalOf(totals))}.`;
   const mealLines = day.meals.length
