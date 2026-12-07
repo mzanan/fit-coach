@@ -264,7 +264,7 @@ export const startSummary = internalSystemMutation({
   args: { turnId: v.id("coachTurns"), question: v.string() },
   handler: async (ctx, { turnId, question }) => {
     const turn = await ctx.db.get("coachTurns", turnId);
-    if (!turn || turn.runId) return;
+    if (!turn || turn.runId || turn.endedAt !== undefined) return;
     await promptTurn(ctx, turnId, question);
   },
 });

@@ -48,9 +48,13 @@ async function insertFor(
             ownedFixtures.importRuns({ userId }),
           )) as Id<"importRuns">)
         : undefined;
+    const storageId =
+      table === "uploads"
+        ? await ctx.storage.store(new Blob(["upload"]))
+        : undefined;
     return await db.insert(
       table,
-      ownedFixtures[table]({ userId, itemId, runId }),
+      ownedFixtures[table]({ userId, itemId, runId, storageId }),
     );
   });
 }

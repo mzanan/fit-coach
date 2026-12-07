@@ -1,3 +1,4 @@
+import { COACH_SUMMARY_QUESTION_TIMEOUT_MS } from "@/lib/ai/limits";
 import type { CallTelemetry } from "@/lib/ai/modelCalls";
 import { chatJson, chatText } from "@/lib/ai/modelCalls";
 import type { ModelRef } from "@/lib/ai/models";
@@ -31,7 +32,7 @@ export async function summaryQuestion(
         { role: "user", content: `The user's language: ${language}.` },
       ],
       150,
-      undefined,
+      AbortSignal.timeout(COACH_SUMMARY_QUESTION_TIMEOUT_MS),
       telemetry,
     );
     return text.trim() || SUMMARY_FALLBACK_ASK;

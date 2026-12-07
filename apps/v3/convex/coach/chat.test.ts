@@ -1,7 +1,8 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDO_FAILURES, UNDONE_NOTE } from "@/lib/undoText";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
+import { COACH_TURN_RECOVER_MS } from "@/lib/ai/limits";
 import { COACH_BUSY } from "../model/coachSend";
 import { setup, type Harness } from "../testing/harness.fixture";
 
@@ -325,5 +326,52 @@ describe("coach chat on Convex", () => {
     expect(await h.asA.query(api.coach.chat.thread, {})).toBe(null);
     const rows = await h.t.run((ctx) => ctx.db.query("coachTurns").collect());
     expect(rows).toEqual([]);
+  });
+  it("never generates a summary stopped before it starts", async () => {
+    const h = await setup();
+    queue(answer("Your week was steady."));
+    await h.asA.mutation(api.coach.chat.send, {
+      summary: true,
+      analyticsConsent: false,
+    });
+    await h.asA.mutation(api.coach.chat.stop, {});
+    await drain(h);
+    const turns = await h.t.run((ctx) => ctx.db.query("coachTurns").collect());
+    expect(turns.map((turn) => turn.outcome)).toEqual(["stopped"]);
+    expect(turns[0].runId).toBeUndefined();
+  });
+
+  it("closes a stuck turn that has no generation", async () => {
+    const h = await setup();
+    queue(answer("Hello."));
+    await send(h, "Hi");
+    await drain(h);
+    const threadId = await threadOf(h);
+    await h.t.run((ctx) =>
+      ctx.db.insert("coachTurns", {
+        userId: h.userAId,
+        threadId,
+        startedAt: Date.now(),
+        analyticsConsent: false,
+      }),
+    );
+    vi.advanceTimersByTime(COACH_TURN_RECOVER_MS * 2);
+    await h.t.mutation(internal.coach.chat.recoverStuck, {});
+    const turns = await h.t.run((ctx) => ctx.db.query("coachTurns").collect());
+    expect(turns.map((turn) => turn.outcome)).toEqual(["answered", "failed"]);
+    expect(await h.asA.query(api.coach.chat.busy, {})).toBe(false);
+  });
+
+  it("leaves a turn waiting for an approval open", async () => {
+    const h = await setup();
+    queue(call("close_day", { steps: 9000 }));
+    await send(h, "close the day with 9000 steps");
+    await drain(h);
+    vi.advanceTimersByTime(COACH_TURN_RECOVER_MS * 2);
+    await h.t.mutation(internal.coach.chat.recoverStuck, {});
+    const threadId = await threadOf(h);
+    expect(await h.asA.query(api.coach.chat.approval, { threadId })).not.toBe(
+      null,
+    );
   });
 });

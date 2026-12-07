@@ -1,8 +1,35 @@
 import { convexTest } from "convex-test";
+import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { modules } from "./test.setup";
+
+const probePath = "testing/probe.fixture";
+const probe = {
+  add: makeFunctionReference<"mutation", { label: string }, Id<"probe">>(
+    `${probePath}:add`,
+  ),
+  remove: makeFunctionReference<"mutation", { probeId: Id<"probe"> }, null>(
+    `${probePath}:remove`,
+  ),
+  listMine: makeFunctionReference<
+    "query",
+    Record<string, never>,
+    Doc<"probe">[]
+  >(`${probePath}:listMine`),
+  get: makeFunctionReference<
+    "query",
+    { probeId: Id<"probe"> },
+    Doc<"probe"> | null
+  >(`${probePath}:get`),
+  listMineInternal: makeFunctionReference<
+    "query",
+    Record<string, never>,
+    Doc<"probe">[]
+  >(`${probePath}:listMineInternal`),
+};
 
 const userA = {
   subject: "user_a",
@@ -18,12 +45,15 @@ const userB = {
 };
 
 async function setup() {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, {
+    ...modules,
+    "./testing/probe.fixture.ts": () => import("./testing/probe.fixture"),
+  });
   const asA = t.withIdentity(userA);
   const asB = t.withIdentity(userB);
   await asA.mutation(api.users.ensureMe, { analyticsConsent: false });
   await asB.mutation(api.users.ensureMe, { analyticsConsent: false });
-  const probeId = await asA.mutation(api.probe.add, { label: "a-secret" });
+  const probeId = await asA.mutation(probe.add, { label: "a-secret" });
   return { t, asA, asB, probeId };
 }
 
@@ -42,20 +72,18 @@ describe("user wrappers isolate rows per user", () => {
 
   it("user A sees its own probe rows", async () => {
     const { asA, probeId } = await setup();
-    expect(await asA.query(api.probe.listMine, {})).toHaveLength(1);
-    expect(await asA.query(api.probe.get, { probeId })).toMatchObject({
+    expect(await asA.query(probe.listMine, {})).toHaveLength(1);
+    expect(await asA.query(probe.get, { probeId })).toMatchObject({
       label: "a-secret",
     });
-    expect(await asA.query(internal.probe.listMineInternal, {})).toHaveLength(
-      1,
-    );
+    expect(await asA.query(probe.listMineInternal, {})).toHaveLength(1);
   });
 
   it("user B cannot read user A's rows through any wrapper query", async () => {
     const { asB, probeId } = await setup();
-    expect(await asB.query(api.probe.listMine, {})).toEqual([]);
-    expect(await asB.query(api.probe.get, { probeId })).toBeNull();
-    expect(await asB.query(internal.probe.listMineInternal, {})).toEqual([]);
+    expect(await asB.query(probe.listMine, {})).toEqual([]);
+    expect(await asB.query(probe.get, { probeId })).toBeNull();
+    expect(await asB.query(probe.listMineInternal, {})).toEqual([]);
     expect(await asB.query(api.users.me, {})).toMatchObject({
       clerkId: "user_b",
     });
@@ -63,10 +91,10 @@ describe("user wrappers isolate rows per user", () => {
 
   it("user B cannot delete user A's rows", async () => {
     const { asA, asB, probeId } = await setup();
-    await expect(asB.mutation(api.probe.remove, { probeId })).rejects.toThrow(
+    await expect(asB.mutation(probe.remove, { probeId })).rejects.toThrow(
       /Not found/,
     );
-    expect(await asA.query(api.probe.listMine, {})).toHaveLength(1);
+    expect(await asA.query(probe.listMine, {})).toHaveLength(1);
   });
 
   it("rejects unauthenticated calls on every wrapper", async () => {
@@ -75,16 +103,16 @@ describe("user wrappers isolate rows per user", () => {
     await expect(
       t.mutation(api.users.ensureMe, { analyticsConsent: false }),
     ).rejects.toThrow(/Sign in required/);
-    await expect(t.query(api.probe.listMine, {})).rejects.toThrow(
+    await expect(t.query(probe.listMine, {})).rejects.toThrow(
       /Sign in required/,
     );
-    await expect(t.query(api.probe.get, { probeId })).rejects.toThrow(
+    await expect(t.query(probe.get, { probeId })).rejects.toThrow(
       /Sign in required/,
     );
-    await expect(t.mutation(api.probe.add, { label: "x" })).rejects.toThrow(
+    await expect(t.mutation(probe.add, { label: "x" })).rejects.toThrow(
       /Sign in required/,
     );
-    await expect(t.query(internal.probe.listMineInternal, {})).rejects.toThrow(
+    await expect(t.query(probe.listMineInternal, {})).rejects.toThrow(
       /Sign in required/,
     );
   });
@@ -95,7 +123,7 @@ describe("user wrappers isolate rows per user", () => {
       subject: "user_c",
       issuer: "https://clerk.test",
     });
-    await expect(stranger.query(api.probe.listMine, {})).rejects.toThrow(
+    await expect(stranger.query(probe.listMine, {})).rejects.toThrow(
       /Account not set up yet/,
     );
   });

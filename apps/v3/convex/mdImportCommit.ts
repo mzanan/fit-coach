@@ -16,6 +16,7 @@ import { parseInput } from "./model/validate";
 import { getLiveWorkout } from "./model/workouts";
 import type { UserMutationCtx } from "./model/writeContext";
 import { saveWrite } from "./rules";
+import { ruleKey } from "@/lib/userMemory";
 
 export const DAYS_PER_BATCH = 15;
 
@@ -189,13 +190,15 @@ export const commitRules = internalUserMutation({
   args: { rules: v.array(v.any()) },
   handler: async (ctx, args) => {
     const rules = parseInput(z.array(importedRule), args.rules, "rules");
+    let saved = 0;
     for (const rule of rules) {
-      await saveWrite.handler(ctx, {
-        key: rule.key.trim(),
-        value: rule.value.trim(),
-      });
+      const key = ruleKey(rule.key);
+      const value = rule.value.trim();
+      if (!key || !value) continue;
+      await saveWrite.handler(ctx, { key, value });
+      saved += 1;
     }
-    return rules.length;
+    return saved;
   },
 });
 

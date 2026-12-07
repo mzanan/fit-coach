@@ -405,6 +405,7 @@ describe("markdown import on Convex", () => {
     expect(result).toEqual({
       error: "Two files share the same name. Rename one and try again.",
     });
+    expect(await storedFiles(h)).toEqual([]);
   });
 
   it("clear removes runs, parts, files and uploads", async () => {
@@ -424,5 +425,24 @@ describe("markdown import on Convex", () => {
     }));
     expect(left).toEqual({ runs: [], chunks: [], files: [] });
     expect(await storedFiles(h)).toEqual([]);
+  });
+  it("refuses another user's upload and keeps it", async () => {
+    const h = await setup();
+    const storageId = await h.t.run((ctx) =>
+      ctx.storage.store(new Blob(["# 2026-01-01 private log"])),
+    );
+    await h.t.run((ctx) =>
+      ctx.db.insert("uploads", { userId: h.userBId, storageId }),
+    );
+    const own = await upload(h, section(1));
+    expect(
+      await h.asA.mutation(api.mdImport.start, {
+        files: [
+          { name: "mine.md", storageId: own },
+          { name: "log.md", storageId },
+        ],
+      }),
+    ).toEqual({ error: "The upload of log.md was not found. Try again." });
+    expect((await storedFiles(h)).map((file) => file._id)).toEqual([storageId]);
   });
 });

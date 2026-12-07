@@ -25,7 +25,7 @@ import {
 import type { FunctionReturnType } from "convex/server";
 import type { ScanInput } from "@/lib/bodyInputs";
 import type { ScanVerification } from "@/lib/inbodyChecks";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { userAction } from "./functions";
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -98,14 +98,16 @@ export const importScan = userAction({
     ctx,
     { storageId, fileName, contentType },
   ): Promise<InbodyImportResult> => {
-    const blob = await ctx.storage.get(storageId);
-    await ctx.storage.delete(storageId);
+    const size = await ctx.runMutation(internal.uploads.claim, { storageId });
+    const blob =
+      size > MAX_IMAGE_BYTES ? null : await ctx.storage.get(storageId);
+    await ctx.runMutation(internal.uploads.drop, { storageId });
+    if (size > MAX_IMAGE_BYTES) {
+      throw new ConvexError("Image too large (max 8 MB)");
+    }
     if (!blob) throw new ConvexError("No image received");
     const config = visionConfigOf(process.env);
     if (!config) throw new ConvexError("AI key is not configured");
-    if (blob.size > MAX_IMAGE_BYTES) {
-      throw new ConvexError("Image too large (max 8 MB)");
-    }
     const heic = isHeic(contentType, fileName);
     const image = await toModelDataUrl(
       new File([blob], fileName, { type: contentType }),

@@ -21,6 +21,7 @@ import {
   type ImportRunView,
 } from "./mdImportStore";
 import { getOwned } from "./model/ownership";
+import { claimUpload, dropUpload } from "./model/uploads";
 import type { UserMutationCtx } from "./model/writeContext";
 
 export type StartResult = { runId: Id<"importRuns"> } | { error: string };
@@ -30,9 +31,7 @@ async function discardUploads(
   storageIds: Id<"_storage">[],
 ): Promise<void> {
   for (const storageId of storageIds) {
-    if (await ctx.db.system.get("_storage", storageId)) {
-      await ctx.storage.delete(storageId);
-    }
+    await dropUpload(ctx, ctx.user._id, storageId);
   }
 }
 
@@ -41,15 +40,17 @@ async function refusal(
   files: { name: string; storageId: Id<"_storage"> }[],
 ): Promise<string | null> {
   if (!files.length) return "Nothing to import";
+  let bytes = 0;
+  let missing: string | null = null;
+  for (const file of files) {
+    const size = await claimUpload(ctx, ctx.user._id, file.storageId);
+    if (size === null) missing ??= file.name;
+    else bytes += size;
+  }
+  if (missing) return `The upload of ${missing} was not found. Try again.`;
   const names = new Set(files.map((file) => file.name));
   if (names.size !== files.length) {
     return "Two files share the same name. Rename one and try again.";
-  }
-  let bytes = 0;
-  for (const file of files) {
-    const meta = await ctx.db.system.get("_storage", file.storageId);
-    if (!meta) return `The upload of ${file.name} was not found. Try again.`;
-    bytes += meta.size;
   }
   if (bytes > IMPORT_MAX_BYTES) return IMPORT_TOO_LARGE;
   const credential = await ctx.db

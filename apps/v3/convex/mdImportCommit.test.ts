@@ -107,4 +107,27 @@ describe("md import commit", () => {
       }),
     ).rejects.toThrow("Invalid import");
   });
+  it("normalizes long rule keys and skips empty ones", async () => {
+    const h = await setup();
+    await h.asA.action(api.mdImportCommit.commit, {
+      payload: {
+        rules: [
+          {
+            key: "Preferred breakfast on training days before gym",
+            value: "Oats",
+          },
+          { key: "  ", value: "ignored" },
+          {
+            key: "Water intake goal on hot days in Saigon area a",
+            value: "3 L",
+          },
+        ],
+      },
+    });
+    const rules = await h.t.run((ctx) => ctx.db.query("userRules").collect());
+    expect(rules.map((rule) => rule.key)).toEqual([
+      "preferred_breakfast_on_training_days_bef",
+      "water_intake_goal_on_hot_days_in_saigon",
+    ]);
+  });
 });

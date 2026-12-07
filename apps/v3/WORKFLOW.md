@@ -577,46 +577,15 @@ check against the code.
 
 ## Server-owned coach answers
 
-`/api/coach` does not use Vercel's opt-in request cancellation, so the
-generation runs to completion server-side whatever happens to the client.
-Stop (`/api/coach/stop`) resolves with a guarded
-`UPDATE ... WHERE status = 'streaming'`. When Stop and completion land close
-together, the AI SDK's own stream decides: an `abort` part means the answer
-was genuinely cut short, so it keeps whatever had streamed and is marked
-stopped; a natural finish means the Stop lost the race, and it is ignored so
-a complete reply is never mislabeled as interrupted.
+The answer is generated inside a Convex action by the Convex Agent component and streamed into the thread, so the generation runs to completion server-side whatever happens to the client, and any open screen follows it reactively. Each turn is a `coachTurns` document: it closes when the agent saves the final message with its outcome (answered, failed, exhausted, stopped, replaced). Stop aborts the stream and closes the newest unended turn, whatever its age. A cron runs every minute over turns open for more than a minute: it asks the agent to retry the generation, which is safe on one still running, and closes as failed a turn that cannot be resumed; a turn waiting for an approval is left alone.
 
 ## Daily maintenance
 
-Memory consolidation tells the model what changed rather than asking it to
-rebuild the summary, since facts and structured data cannot capture
-everything a conversation accumulates. Its model call is bounded to 60
-seconds per user, so one hung provider cannot consume the whole cron run.
-Corrections are exempt from stale-fact cleanup because a correction is
-defined as the thing that matters most.
+A Convex cron at 20:00 UTC pages through users and, per user, applies plans that start that day and prunes AI events and write history past their retention. No model call, so one hung provider cannot stall the run.
 
 ## Durable markdown import
 
-- Pinned exactly to `workflow@5.2.2`; `5.0.0-beta.48` was a broken publish.
-- `POST /api/import/extract` starts the run and returns a `runId`;
-  `GET /api/import/extract/<runId>?startIndex=N` replays the progress
-  stream from any point; `POST /api/import/extract/<runId>/cancel` stops it.
-- A chunk failing on a 429 or a 5xx retries up to three times, honoring
-  `retry-after` and falling back to 60 seconds, because a per-minute rate
-  limit cannot be outlasted by a few fast retries.
-- On mount, the import screen looks for a run from the last 24 hours and
-  reattaches to it. A completed run whose events have aged out still yields
-  its result from the run's return value.
-- An `import_runs` row records who started which run. It is deleted when
-  the extraction reaches the user, when the run is cancelled and when a new
-  import starts, so a user has at most one. A failed cancel keeps the row,
-  so a run still spending the key never becomes invisible.
-- All three routes return 404, never 403, for another user's run, so the
-  endpoint does not confirm that an unknown id exists.
-- A chunk's markdown is a step argument, so the imported text is persisted
-  in the run's state store. The decrypted provider key is not: it is read
-  inside each step and never crosses a step boundary.
-- The workflow body stays free of Node built-ins, which the SDK enforces at
-  build time: pure schema, chunking and merge logic lives in
-  `mdExtraction.ts`, and every model call, credential read and stream write
-  happens inside a `"use step"` function.
+- The browser uploads each file to Convex storage; `mdImport.start` binds every storage id to the user, checks size, credential and that no other import is running, then schedules one worker per file.
+- The worker splits a file into chunks and extracts each with the user's key. A chunk failing on a 429 or a 5xx retries up to three times, honoring `retry-after` and falling back to 60 seconds, because a per-minute rate limit cannot be outlasted by a few fast retries. Extractions are cached per user by text hash, so a re-import of an unchanged file costs nothing.
+- The import screen follows the run through a reactive query, so the user can leave and come back. A run with no progress past the stale window no longer blocks a new import: starting one marks it failed.
+- The uploaded file is deleted as soon as the worker has read it. The reviewed result is committed by `mdImportCommit.commit` in batches; rule keys are normalized to the app's key format, so one odd key cannot leave a commit half done.

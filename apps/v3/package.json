@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "WORKFLOW_LOCAL_HEADERS_TIMEOUT_MS=180000 WORKFLOW_LOCAL_BODY_TIMEOUT_MS=180000 next dev -p 3042",
+    "dev": "next dev -p 3042",
     "dev:convex": "CONVEX_AGENT_MODE=anonymous convex dev",
     "build": "next build",
     "start": "next start -p 3042",

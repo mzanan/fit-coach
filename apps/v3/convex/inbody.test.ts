@@ -91,4 +91,21 @@ describe("InBody photo import", () => {
     const h = await setup();
     await expect(importAs(h)).rejects.toThrow("AI key is not configured");
   });
+  it("refuses another user's upload and keeps it", async () => {
+    const h = await setup();
+    const storageId = await upload(h);
+    await h.t.run((ctx) =>
+      ctx.db.insert("uploads", { userId: h.userBId, storageId }),
+    );
+    await expect(
+      h.asA.action(api.inbody.importScan, {
+        storageId,
+        fileName: "scan.jpg",
+        contentType: "image/jpeg",
+      }),
+    ).rejects.toThrow("Upload not found");
+    expect(
+      await h.t.run((ctx) => ctx.db.system.get("_storage", storageId)),
+    ).not.toBe(null);
+  });
 });

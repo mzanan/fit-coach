@@ -10,4 +10,11 @@ crons.daily(
   {},
 );
 
+crons.interval(
+  "recover stuck coach turns",
+  { minutes: 1 },
+  internal.coach.chat.recoverStuck,
+  {},
+);
+
 export default crons;

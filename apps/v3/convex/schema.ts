@@ -72,6 +72,13 @@ export default defineSchema({
     .index("by_clerk_id", ["clerkId"])
     .index("by_email", ["email"]),
 
+  uploads: defineTable({
+    userId: v.id("users"),
+    storageId: v.id("_storage"),
+  })
+    .index("by_user", ["userId"])
+    .index("by_storage", ["storageId"]),
+
   probe: defineTable({
     userId: v.id("users"),
     label: v.string(),
@@ -510,7 +517,8 @@ export default defineSchema({
   })
     .index("by_user_started", ["userId", "startedAt"])
     .index("by_user_run", ["userId", "runId"])
-    .index("by_thread_order", ["threadId", "order"]),
+    .index("by_thread_order", ["threadId", "order"])
+    .index("by_ended_started", ["endedAt", "startedAt"]),
 
   modelCatalogCache: defineTable({
     key: v.string(),

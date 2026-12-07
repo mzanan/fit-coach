@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { internalUserQuery, userMutation, userQuery } from "./functions";
-import type { Id } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
-import { getOwned, requireOwned } from "./model/ownership";
+import { internalUserQuery, userMutation, userQuery } from "../functions";
+import type { Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
+import { getOwned, requireOwned } from "../model/ownership";
 
 function listForUser(ctx: QueryCtx, userId: Id<"users">) {
   return ctx.db

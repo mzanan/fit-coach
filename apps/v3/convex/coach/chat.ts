@@ -7,6 +7,11 @@ import {
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { askOf } from "@/lib/ai/coachReplyText";
+import {
+  COACH_RECOVER_BATCH,
+  COACH_TURN_RECOVER_MS,
+  COACH_TURN_STALE_MS,
+} from "@/lib/ai/limits";
 import { SUMMARY_FALLBACK_ASK } from "@/lib/ai/coachSideCalls";
 import { closeDayInput, setTargetsInput } from "@/lib/ai/coachToolSpecs";
 import type { CoachApprovalView, CoachTurnView } from "@/lib/coachTurnView";
@@ -16,13 +21,14 @@ import { UNDO_FAILURES, UNDONE_NOTE } from "@/lib/undoText";
 import { components, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { userMutation, userQuery } from "../functions";
+import { internalSystemMutation, userMutation, userQuery } from "../functions";
 import { coachAgent } from "../model/coachAgent";
 import { coachToday } from "../model/coachContext";
 import { latestTurns, messagesAtOrder } from "../model/coachMessages";
 import {
   assertCanSend,
   insertTurn,
+  OPEN_TURN_LOOKBACK,
   openTurn,
   pendingApprovals,
   promptTurn,
@@ -55,7 +61,11 @@ async function ownThread(
   }
 }
 
-async function stopTurn(ctx: MutationCtx, turn: Doc<"coachTurns">) {
+async function stopTurn(
+  ctx: MutationCtx,
+  turn: Doc<"coachTurns">,
+  outcome = "stopped",
+) {
   if (turn.order !== undefined) {
     await abortStream(ctx, components.agent, {
       threadId: turn.threadId,
@@ -66,7 +76,7 @@ async function stopTurn(ctx: MutationCtx, turn: Doc<"coachTurns">) {
   if (turn.endedAt === undefined) {
     await ctx.db.patch("coachTurns", turn._id, {
       endedAt: Date.now(),
-      outcome: "stopped",
+      outcome,
     });
   }
 }
@@ -274,8 +284,36 @@ export const decide = userMutation({
 export const stop = userMutation({
   args: {},
   handler: async (ctx) => {
-    const open = await openTurn(ctx, ctx.user._id);
-    if (open) await stopTurn(ctx, open);
+    const unended = (
+      await latestTurns(ctx, ctx.user._id, OPEN_TURN_LOOKBACK)
+    ).find((turn) => turn.endedAt === undefined);
+    if (unended) await stopTurn(ctx, unended);
+  },
+});
+
+export const recoverStuck = internalSystemMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const stuck = await ctx.db
+      .query("coachTurns")
+      .withIndex("by_ended_started", (q) =>
+        q
+          .eq("endedAt", undefined)
+          .gt("startedAt", now - COACH_TURN_STALE_MS)
+          .lt("startedAt", now - COACH_TURN_RECOVER_MS),
+      )
+      .take(COACH_RECOVER_BATCH);
+    for (const turn of stuck) {
+      if ((await pendingApprovals(ctx, turn.threadId)).length) continue;
+      const running =
+        turn.runId !== undefined &&
+        (await coachAgent.retryGeneration(ctx, {
+          threadId: turn.threadId,
+          promptMessageId: turn.runId,
+        }));
+      if (!running) await stopTurn(ctx, turn, "failed");
+    }
   },
 });
 

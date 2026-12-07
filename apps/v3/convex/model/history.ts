@@ -31,6 +31,7 @@ export const AUDITED_TABLES = [
 export const UNAUDITED_TABLES = [
   "users",
   "probe",
+  "uploads",
   "exerciseCatalog",
   "pushSubscriptions",
   "aiCredentials",

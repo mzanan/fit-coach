@@ -24,6 +24,7 @@ import {
   userFiles,
 } from "./importFiles";
 import { JSON_FIELD_MAX_BYTES } from "./model/jsonSize";
+import { dropUpload } from "./model/uploads";
 
 export const STALE_RUN_REASON =
   "No activity from the model for over 10 minutes, so this was marked as failed. Start it again.";
@@ -131,14 +132,12 @@ async function patchRunFile(
 
 async function dropSource(
   ctx: WriteCtx,
-  runId: Id<"importRuns">,
+  run: Doc<"importRuns">,
   file: RunFile,
 ): Promise<void> {
   if (!file.storageId) return;
-  if (await ctx.db.system.get("_storage", file.storageId)) {
-    await ctx.storage.delete(file.storageId);
-  }
-  await patchRunFile(ctx, runId, file.name, { storageId: undefined });
+  await dropUpload(ctx, run.userId, file.storageId);
+  await patchRunFile(ctx, run._id, file.name, { storageId: undefined });
 }
 
 function chunksWith(
@@ -254,7 +253,7 @@ export async function cancelRun(
   });
   for (const file of run.files) {
     if (file.status === "pending") {
-      await dropSource(ctx, run._id, file);
+      await dropSource(ctx, run, file);
       await patchRunFile(ctx, run._id, file.name, { status: "cancelled" });
     } else if (file.status === "processing") {
       await pumpFile(ctx, run._id, file.name);
@@ -299,7 +298,7 @@ export async function beginFile(
   const run = await ctx.db.get("importRuns", runId);
   const file = run && runFileOf(run, fileName);
   if (!run || !file || file.status !== "pending") return "stop";
-  await dropSource(ctx, runId, file);
+  await dropSource(ctx, run, file);
   if (run.cancelled) {
     await patchRunFile(ctx, runId, fileName, { status: "cancelled" });
     return "stop";
@@ -392,7 +391,7 @@ export async function failFile(
     await pumpFile(ctx, runId, fileName);
     return;
   }
-  await dropSource(ctx, runId, file);
+  await dropSource(ctx, run, file);
   await startFile(ctx, run.userId, { name: fileName, chunkTotal: 0, runId });
   await finishFile(ctx, run.userId, fileName, reason);
   await patchRunFile(ctx, runId, fileName, { status: "error", error: reason });
@@ -556,12 +555,7 @@ export async function clearUserImports(
 ): Promise<void> {
   for (const run of await userRuns(ctx, userId)) {
     for (const file of run.files) {
-      if (
-        file.storageId &&
-        (await ctx.db.system.get("_storage", file.storageId))
-      ) {
-        await ctx.storage.delete(file.storageId);
-      }
+      if (file.storageId) await dropUpload(ctx, userId, file.storageId);
     }
     await ctx.db.delete("importRuns", run._id);
   }

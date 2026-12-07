@@ -6,6 +6,7 @@ export interface FixtureRefs {
   userId: Id<"users">;
   itemId?: Id<"catalogItems">;
   runId?: Id<"importRuns">;
+  storageId?: Id<"_storage">;
 }
 
 function requireRun(runId: Id<"importRuns"> | undefined): Id<"importRuns"> {
@@ -20,6 +21,11 @@ function requireItem(
   return itemId;
 }
 
+function requireStorage(storageId: Id<"_storage"> | undefined): Id<"_storage"> {
+  if (!storageId) throw new Error("An uploads fixture needs a storageId");
+  return storageId;
+}
+
 type Fixtures = {
   [T in OwnedTable]: (refs: FixtureRefs) => WithoutSystemFields<Doc<T>>;
 };
@@ -28,6 +34,10 @@ const createdAt = 1_700_000_000_000;
 
 export const ownedFixtures: Fixtures = {
   probe: ({ userId }) => ({ userId, label: "secret" }),
+  uploads: ({ userId, storageId }) => ({
+    userId,
+    storageId: requireStorage(storageId),
+  }),
   profiles: ({ userId }) => ({
     userId,
     sex: "male",

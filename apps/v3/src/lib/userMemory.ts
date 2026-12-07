@@ -24,7 +24,11 @@ function slug(value: string, separators: RegExp): string {
 
 export function ruleKey(value: string | null | undefined): string | null {
   if (!value) return null;
-  return slug(value, /[^a-z0-9]+/g).slice(0, RULE_KEY_MAX) || null;
+  return (
+    slug(value, /[^a-z0-9]+/g)
+      .slice(0, RULE_KEY_MAX)
+      .replace(/_+$/, "") || null
+  );
 }
 
 export function locationSlug(value: string | null | undefined): string | null {
@@ -40,10 +44,19 @@ export function canonicalCity(location: string, cities: string[]): string {
   return cities.find((city) => cityKey(city) === cityKey(location)) ?? location;
 }
 
-export function openItemPromptLines(health: OpenHealthLine[], items: PendingItemLine[]): string[] {
+export function openItemPromptLines(
+  health: OpenHealthLine[],
+  items: PendingItemLine[],
+): string[] {
   return [
-    ...health.map((event) => `- health (${event.kind}, since ${event.started_on}): ${event.title}`),
-    ...items.map((item) => `- ${item.kind}${item.due_on ? ` (due ${item.due_on})` : ""}: ${item.text}`),
+    ...health.map(
+      (event) =>
+        `- health (${event.kind}, since ${event.started_on}): ${event.title}`,
+    ),
+    ...items.map(
+      (item) =>
+        `- ${item.kind}${item.due_on ? ` (due ${item.due_on})` : ""}: ${item.text}`,
+    ),
   ];
 }
 
@@ -55,6 +68,9 @@ export function hasAnyField(fields: Record<string, unknown>): boolean {
   return Object.values(fields).some((value) => value !== undefined);
 }
 
-export function endsBeforeStart(start: string, end: string | null | undefined): boolean {
+export function endsBeforeStart(
+  start: string,
+  end: string | null | undefined,
+): boolean {
   return Boolean(end && end < start);
 }

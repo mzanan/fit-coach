@@ -17,7 +17,7 @@ import { latestTurns, messagesAtOrder } from "./coachMessages";
 export const COACH_BUSY =
   "The coach is still answering. Wait for the answer or stop it first.";
 
-const OPEN_TURN_LOOKBACK = 5;
+export const OPEN_TURN_LOOKBACK = 5;
 
 export function isOpenTurn(turn: Doc<"coachTurns">, now = Date.now()) {
   return (
