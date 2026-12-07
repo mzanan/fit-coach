@@ -1,0 +1,23 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": [
+        "$TURBO_EXTENDS$",
+        "CLERK_SECRET_KEY",
+        "NEXT_PUBLIC_CLERK_*",
+        "NEXT_PUBLIC_CONVEX_*"
+      ]
+    },
+    "dev": {
+      "env": [
+        "$TURBO_EXTENDS$",
+        "CLERK_SECRET_KEY",
+        "NEXT_PUBLIC_CLERK_*",
+        "NEXT_PUBLIC_CONVEX_*",
+        "CONVEX_*"
+      ]
+    }
+  }
+}

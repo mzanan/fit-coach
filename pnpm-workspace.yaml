@@ -4,3 +4,8 @@ packages:
 
 catalog:
   zod: ^4.6.6
+
+packageExtensions:
+  "@openrouter/ai-sdk-provider":
+    peerDependencies:
+      "@ai-sdk/provider": "*"
