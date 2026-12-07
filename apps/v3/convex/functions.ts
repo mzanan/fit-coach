@@ -1,10 +1,14 @@
 import {
+  customAction,
   customCtx,
   customMutation,
   customQuery,
 } from "convex-helpers/server/customFunctions";
-import { v } from "convex/values";
+import { v, type ObjectType, type PropertyValidators } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import {
+  action as rawAction,
   internalAction as rawInternalAction,
   internalMutation as rawInternalMutation,
   internalQuery as rawInternalQuery,
@@ -12,7 +16,12 @@ import {
   query as rawQuery,
 } from "./_generated/server";
 import { withHistory } from "./model/history";
-import { getCurrentUser, upsertCurrentUser } from "./model/users";
+import type { UserMutationCtx } from "./model/writeContext";
+import {
+  getCurrentUser,
+  requireUserById,
+  upsertCurrentUser,
+} from "./model/users";
 
 export const userQuery = customQuery(
   rawQuery,
@@ -45,3 +54,39 @@ export const internalUserMutation = customMutation(
 export const internalSystemAction = rawInternalAction;
 
 export const internalSystemMutation = rawInternalMutation;
+
+export const internalSystemQuery = rawInternalQuery;
+
+export const coachQuery = customQuery(rawInternalQuery, {
+  args: { userId: v.id("users") },
+  input: async (ctx, { userId }) => ({
+    ctx: { user: await requireUserById(ctx, userId) },
+    args: {},
+  }),
+});
+
+export const coachMutation = customMutation(rawInternalMutation, {
+  args: { userId: v.id("users") },
+  input: async (ctx, { userId }) => ({
+    ctx: withHistory(ctx, await requireUserById(ctx, userId), "coach"),
+    args: {},
+  }),
+});
+
+export function userWrite<Args extends PropertyValidators, Result>(definition: {
+  args: Args;
+  handler: (ctx: UserMutationCtx, args: ObjectType<Args>) => Result;
+}) {
+  return definition;
+}
+
+export const userAction = customAction(
+  rawAction,
+  customCtx(async (ctx) => {
+    const userId: Id<"users"> = await ctx.runQuery(
+      internal.aiCredentials.viewerId,
+      {},
+    );
+    return { userId };
+  }),
+);

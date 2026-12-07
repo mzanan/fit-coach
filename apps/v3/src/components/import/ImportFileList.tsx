@@ -1,5 +1,5 @@
 import { ImportFileCard } from "@/components/import/ImportFileCard";
-import type { ImportFileStatus } from "@/lib/importStream";
+import type { ImportFileStatus } from "@/lib/mdImportStatus";
 
 export function ImportFileList({ files }: { files: ImportFileStatus[] }) {
   if (!files.length) return null;

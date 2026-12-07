@@ -1,3 +1,4 @@
+import agentTest from "@convex-dev/agent/test";
 import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -67,6 +68,7 @@ export async function setup() {
     ...modules,
     "./testing/wrapper.fixture.ts": () => import("./wrapper.fixture"),
   });
+  agentTest.register(t);
   const asA = t.withIdentity(userA);
   const asB = t.withIdentity(userB);
   const a = await asA.mutation(api.users.ensureMe, { analyticsConsent: false });

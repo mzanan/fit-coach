@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     environment: "edge-runtime",
     include: ["convex/**/*.test.ts"],
-    server: { deps: { inline: ["convex-test"] } },
+    server: { deps: { inline: ["convex-test", "@convex-dev/agent"] } },
   },
   resolve: {
     alias: {

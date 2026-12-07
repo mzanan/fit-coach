@@ -345,3 +345,14 @@ export interface WriteChangeRow {
   after: unknown;
   created_at: Date;
 }
+
+export interface CoachMessageRow {
+  id: string;
+  user_id: string;
+  role: string;
+  content: string;
+  generated: boolean;
+  status: string;
+  tool_parts: string | null;
+  created_at: Date;
+}

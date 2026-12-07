@@ -8,12 +8,20 @@
  * @module
  */
 
+import type * as aiCatalog from "../aiCatalog.js";
 import type * as aiCredentials from "../aiCredentials.js";
 import type * as aiEvents from "../aiEvents.js";
+import type * as aiKeys from "../aiKeys.js";
 import type * as analytics from "../analytics.js";
 import type * as bodyMeasurements from "../bodyMeasurements.js";
 import type * as bodyScans from "../bodyScans.js";
 import type * as catalog from "../catalog.js";
+import type * as coach_capability from "../coach/capability.js";
+import type * as coach_chat from "../coach/chat.js";
+import type * as coach_reads from "../coach/reads.js";
+import type * as coach_respond from "../coach/respond.js";
+import type * as coach_turns from "../coach/turns.js";
+import type * as coach_writes from "../coach/writes.js";
 import type * as days from "../days.js";
 import type * as exerciseCatalog from "../exerciseCatalog.js";
 import type * as fatigueLogs from "../fatigueLogs.js";
@@ -21,19 +29,34 @@ import type * as functions from "../functions.js";
 import type * as healthEvents from "../healthEvents.js";
 import type * as importFiles from "../importFiles.js";
 import type * as legacyImport from "../legacyImport.js";
+import type * as mdImport from "../mdImport.js";
+import type * as mdImportStore from "../mdImportStore.js";
+import type * as mdImportWorker from "../mdImportWorker.js";
 import type * as meals from "../meals.js";
 import type * as memory from "../memory.js";
 import type * as model_aiEvents from "../model/aiEvents.js";
+import type * as model_aiKeys from "../model/aiKeys.js";
+import type * as model_aiTelemetry from "../model/aiTelemetry.js";
 import type * as model_body from "../model/body.js";
 import type * as model_catalog from "../model/catalog.js";
+import type * as model_catalogSources from "../model/catalogSources.js";
+import type * as model_coachAgent from "../model/coachAgent.js";
+import type * as model_coachContext from "../model/coachContext.js";
+import type * as model_coachMessages from "../model/coachMessages.js";
+import type * as model_coachReads from "../model/coachReads.js";
+import type * as model_coachSend from "../model/coachSend.js";
+import type * as model_coachThreads from "../model/coachThreads.js";
+import type * as model_coachTools from "../model/coachTools.js";
 import type * as model_counters from "../model/counters.js";
 import type * as model_dayData from "../model/dayData.js";
 import type * as model_days from "../model/days.js";
 import type * as model_exerciseCatalog from "../model/exerciseCatalog.js";
 import type * as model_history from "../model/history.js";
 import type * as model_jsonSize from "../model/jsonSize.js";
+import type * as model_legacyChat from "../model/legacyChat.js";
 import type * as model_meals from "../model/meals.js";
 import type * as model_memory from "../model/memory.js";
+import type * as model_modelRef from "../model/modelRef.js";
 import type * as model_ownership from "../model/ownership.js";
 import type * as model_plans from "../model/plans.js";
 import type * as model_profiles from "../model/profiles.js";
@@ -68,12 +91,20 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  aiCatalog: typeof aiCatalog;
   aiCredentials: typeof aiCredentials;
   aiEvents: typeof aiEvents;
+  aiKeys: typeof aiKeys;
   analytics: typeof analytics;
   bodyMeasurements: typeof bodyMeasurements;
   bodyScans: typeof bodyScans;
   catalog: typeof catalog;
+  "coach/capability": typeof coach_capability;
+  "coach/chat": typeof coach_chat;
+  "coach/reads": typeof coach_reads;
+  "coach/respond": typeof coach_respond;
+  "coach/turns": typeof coach_turns;
+  "coach/writes": typeof coach_writes;
   days: typeof days;
   exerciseCatalog: typeof exerciseCatalog;
   fatigueLogs: typeof fatigueLogs;
@@ -81,19 +112,34 @@ declare const fullApi: ApiFromModules<{
   healthEvents: typeof healthEvents;
   importFiles: typeof importFiles;
   legacyImport: typeof legacyImport;
+  mdImport: typeof mdImport;
+  mdImportStore: typeof mdImportStore;
+  mdImportWorker: typeof mdImportWorker;
   meals: typeof meals;
   memory: typeof memory;
   "model/aiEvents": typeof model_aiEvents;
+  "model/aiKeys": typeof model_aiKeys;
+  "model/aiTelemetry": typeof model_aiTelemetry;
   "model/body": typeof model_body;
   "model/catalog": typeof model_catalog;
+  "model/catalogSources": typeof model_catalogSources;
+  "model/coachAgent": typeof model_coachAgent;
+  "model/coachContext": typeof model_coachContext;
+  "model/coachMessages": typeof model_coachMessages;
+  "model/coachReads": typeof model_coachReads;
+  "model/coachSend": typeof model_coachSend;
+  "model/coachThreads": typeof model_coachThreads;
+  "model/coachTools": typeof model_coachTools;
   "model/counters": typeof model_counters;
   "model/dayData": typeof model_dayData;
   "model/days": typeof model_days;
   "model/exerciseCatalog": typeof model_exerciseCatalog;
   "model/history": typeof model_history;
   "model/jsonSize": typeof model_jsonSize;
+  "model/legacyChat": typeof model_legacyChat;
   "model/meals": typeof model_meals;
   "model/memory": typeof model_memory;
+  "model/modelRef": typeof model_modelRef;
   "model/ownership": typeof model_ownership;
   "model/plans": typeof model_plans;
   "model/profiles": typeof model_profiles;
@@ -148,4 +194,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  agent: import("@convex-dev/agent/_generated/component.js").ComponentApi<"agent">;
+};

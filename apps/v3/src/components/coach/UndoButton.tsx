@@ -6,11 +6,16 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useUndoMessage } from "@/components/coach/useUndoMessage";
 
-export function UndoButton({ messageId, onUndone }: { messageId: string; onUndone: (content: string) => void }) {
-  const { open, setOpen, pending, undo } = useUndoMessage(messageId, onUndone);
+export function UndoButton({ runId }: { runId: string }) {
+  const { open, setOpen, pending, undo } = useUndoMessage(runId);
   return (
     <>
-      <Button variant="ghost" size="sm" pending={pending} onClick={() => setOpen(true)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        pending={pending}
+        onClick={() => setOpen(true)}
+      >
         <Undo2 className="size-3.5" strokeWidth={1.5} />
         Undo
       </Button>

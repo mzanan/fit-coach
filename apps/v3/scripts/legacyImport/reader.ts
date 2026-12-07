@@ -6,6 +6,7 @@ import type {
   CatalogAliasRow,
   CatalogComponentRow,
   CatalogItemRow,
+  CoachMessageRow,
   DayRow,
   FatigueLogRow,
   HealthEventRow,
@@ -366,6 +367,20 @@ export const SOURCES = {
     after: true,
     created_at: true,
   }),
+  coachMessages: source<CoachMessageRow>(
+    "coach_messages",
+    {
+      id: true,
+      user_id: true,
+      role: true,
+      content: true,
+      generated: true,
+      status: true,
+      tool_parts: true,
+      created_at: true,
+    },
+    "created_at",
+  ),
 };
 
 function quote(identifier: string): string {

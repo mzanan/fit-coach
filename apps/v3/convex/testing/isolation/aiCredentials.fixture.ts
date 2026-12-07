@@ -1,18 +1,20 @@
 import { expect } from "vitest";
-import { api } from "../../_generated/api";
+import { api, internal } from "../../_generated/api";
 import type { Harness } from "../harness.fixture";
 import type { IsolationCases } from "../isolation.fixture";
 
 async function saveForA({ asA }: Harness) {
-  await asA.mutation(api.aiCredentials.save, {
+  await asA.mutation(internal.aiCredentials.save, {
     provider: "groq",
     apiKeyEnc: "a-cipher",
     model: "m",
   });
 }
 
-async function aUnchanged({ asA }: Harness) {
-  expect(await asA.query(api.aiCredentials.activeKey, {})).toEqual({
+async function aUnchanged({ t, userAId }: Harness) {
+  expect(
+    await t.query(internal.aiCredentials.coachActiveKey, { userId: userAId }),
+  ).toEqual({
     provider: "groq",
     model: "m",
     reasoningEffort: "low",
@@ -21,15 +23,6 @@ async function aUnchanged({ asA }: Harness) {
 }
 
 export const isolationCases: IsolationCases = {
-  "aiCredentials:save": async (h) => {
-    await saveForA(h);
-    await h.asB.mutation(api.aiCredentials.save, {
-      provider: "groq",
-      apiKeyEnc: "b-cipher",
-      model: "x",
-    });
-    await aUnchanged(h);
-  },
   "aiCredentials:setup": async (h) => {
     await saveForA(h);
     expect(await h.asB.query(api.aiCredentials.setup, {})).toEqual({
@@ -37,28 +30,11 @@ export const isolationCases: IsolationCases = {
       saved: [],
     });
   },
-  "aiCredentials:activeKey": async (h) => {
-    await saveForA(h);
-    expect(await h.asB.query(api.aiCredentials.activeKey, {})).toBeNull();
-  },
-  "aiCredentials:providerKey": async (h) => {
-    await saveForA(h);
-    expect(
-      await h.asB.query(api.aiCredentials.providerKey, { provider: "groq" }),
-    ).toBeNull();
-  },
   "aiCredentials:activate": async (h) => {
     await saveForA(h);
     expect(
       await h.asB.mutation(api.aiCredentials.activate, { provider: "groq" }),
     ).toBe(false);
-  },
-  "aiCredentials:updateModel": async (h) => {
-    await saveForA(h);
-    await h.asB.mutation(api.aiCredentials.updateModel, {
-      provider: "groq",
-      model: "hijack",
-    });
     await aUnchanged(h);
   },
   "aiCredentials:updateReasoningEffort": async (h) => {

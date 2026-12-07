@@ -1,25 +1,29 @@
 "use client";
 
+import { api } from "@convex/_generated/api";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-export function useUndoMessage(messageId: string, onUndone: (content: string) => void) {
+import { convexErrorText } from "@/lib/convexErrorText";
+
+export function useUndoMessage(runId: string) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const undoTurn = useMutation(api.coach.chat.undoTurn);
 
   async function undo() {
     setPending(true);
     try {
-      const res = await fetch(`/api/coach/message/${encodeURIComponent(messageId)}/undo`, { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { content?: string; error?: string };
-      if (!res.ok || data.content === undefined) {
-        toast.error(data.error ?? "Could not undo");
+      const result = await undoTurn({ runId });
+      if (result.error) {
+        toast.error(result.error);
         return;
       }
-      onUndone(data.content);
+      setOpen(false);
       toast.success("Undone");
-    } catch {
-      toast.error("Could not undo");
+    } catch (error) {
+      toast.error(convexErrorText(error, "Could not undo"));
     } finally {
       setPending(false);
     }

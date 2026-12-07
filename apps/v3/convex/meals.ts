@@ -23,7 +23,7 @@ import {
   duplicateMealCheck,
 } from "@/lib/writeChecks";
 import type { Doc, Id } from "./_generated/dataModel";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import {
   findActiveItem,
   resolveCatalogMeal,
@@ -274,7 +274,7 @@ export const remove = userMutation({
   },
 });
 
-export const logFromCatalog = userMutation({
+export const logFromCatalogWrite = userWrite({
   args: {
     day: v.string(),
     input: v.any(),
@@ -327,7 +327,9 @@ export const logFromCatalog = userMutation({
   },
 });
 
-export const logEstimated = userMutation({
+export const logFromCatalog = userMutation(logFromCatalogWrite);
+
+export const logEstimatedWrite = userWrite({
   args: {
     day: v.string(),
     input: v.any(),
@@ -392,7 +394,9 @@ export const logEstimated = userMutation({
   },
 });
 
-export const correct = userMutation({
+export const logEstimated = userMutation(logEstimatedWrite);
+
+export const correctWrite = userWrite({
   args: { input: v.any(), idempotencyKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const input = parseInput(updateMealInput, args.input);
@@ -449,7 +453,9 @@ export const correct = userMutation({
   },
 });
 
-export const removeLogged = userMutation({
+export const correct = userMutation(correctWrite);
+
+export const removeLoggedWrite = userWrite({
   args: { input: v.any(), idempotencyKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const input = parseInput(deleteMealInput, args.input);
@@ -472,3 +478,5 @@ export const removeLogged = userMutation({
     );
   },
 });
+
+export const removeLogged = userMutation(removeLoggedWrite);

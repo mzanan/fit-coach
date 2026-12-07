@@ -41,7 +41,17 @@ async function insertFor(
             ownedFixtures.catalogItems({ userId }),
           )) as Id<"catalogItems">)
         : undefined;
-    return await db.insert(table, ownedFixtures[table]({ userId, itemId }));
+    const runId =
+      table === "importChunks"
+        ? ((await db.insert(
+            "importRuns",
+            ownedFixtures.importRuns({ userId }),
+          )) as Id<"importRuns">)
+        : undefined;
+    return await db.insert(
+      table,
+      ownedFixtures[table]({ userId, itemId, runId }),
+    );
   });
 }
 

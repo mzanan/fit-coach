@@ -3,8 +3,12 @@ import { PROVIDER_LABEL } from "@/lib/ai/options";
 import type { ResolveFailure } from "@/lib/catalogMeal";
 import type { CoachContext } from "@/lib/ai/coachContext";
 
+export function deterministicSnapshotReply(lines: string[]): string {
+  return `Add your AI provider key in Settings > AI to enable coaching. Snapshot:\n${lines.join("\n")}`;
+}
+
 export function deterministicReply(ctx: CoachContext): string {
-  return `Add your AI provider key in Settings > AI to enable coaching. Snapshot:\n${ctx.lines.join("\n")}`;
+  return deterministicSnapshotReply(ctx.lines);
 }
 
 export function aiErrorReply(): string {

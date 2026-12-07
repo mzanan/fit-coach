@@ -4,17 +4,10 @@ import { SectionCrumb } from "@/components/shell/SectionCrumb";
 import { UserMenu } from "@/components/shell/UserMenu";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import type { AiCredential } from "@/lib/ai/aiCredentials";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-export async function AppHeader({
-  className,
-  activeModel,
-}: {
-  className?: string;
-  activeModel: AiCredential | null;
-}) {
+export async function AppHeader({ className }: { className?: string }) {
   const user = await requireUser();
 
   return (
@@ -29,10 +22,7 @@ export async function AppHeader({
         <RailToggle className="-ml-3" />
         <SectionCrumb />
       </div>
-      <ActiveModelLabel
-        credential={activeModel}
-        className="min-w-0 flex-1 truncate text-right"
-      />
+      <ActiveModelLabel className="min-w-0 flex-1 truncate text-right" />
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
         <UserMenu email={user.email} name={user.name} image={user.image} />

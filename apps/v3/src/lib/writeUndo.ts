@@ -125,11 +125,4 @@ export function planUndo(
   return { ok: true, steps: steps as UndoStep[] };
 }
 
-export const UNDO_FAILURES: Record<"nothing" | "changed" | "unsupported" | "done", string> = {
-  nothing: "There is nothing to undo in this message.",
-  changed: "This can no longer be undone: the data changed after it was saved.",
-  unsupported: "This change cannot be undone from here.",
-  done: "This message was already undone.",
-};
-
-export const UNDONE_NOTE = "Undone by the user: nothing above is saved anymore.";
+export { UNDO_FAILURES, UNDONE_NOTE } from "@/lib/undoText";

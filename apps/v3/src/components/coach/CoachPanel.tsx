@@ -9,6 +9,7 @@ import {
   Sparkles,
   Square,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -26,13 +27,8 @@ import { ApprovalCard } from "@/components/coach/ApprovalCard";
 import { LearnedChip } from "@/components/coach/LearnedChip";
 import { MacroTable } from "@/components/coach/MacroTable";
 import { UndoButton } from "@/components/coach/UndoButton";
-import {
-  useCoachChat,
-  type ChatBubble,
-  type PendingApproval,
-} from "@/components/coach/useCoachChat";
-import type { ReasoningEffort } from "@/lib/ai/options";
-import type { CoachMessage } from "@/lib/data/coachMessages";
+import { useCoachChat, type ChatBubble } from "@/components/coach/useCoachChat";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 const QUICK = [
   "How am I doing today?",
@@ -106,12 +102,10 @@ function Turn({
   bubble,
   isLastUser,
   onEdit,
-  onUndone,
 }: {
   bubble: ChatBubble;
   isLastUser: boolean;
   onEdit: () => void;
-  onUndone: (content: string) => void;
 }) {
   if (bubble.role === "user") {
     return (
@@ -152,181 +146,181 @@ function Turn({
       {bubble.learned?.length ? <LearnedChip facts={bubble.learned} /> : null}
       <div className="flex items-center gap-1">
         {!isStreaming ? <CopyButton text={bubble.content} /> : null}
-        {bubble.undoable && !isStreaming ? <UndoButton messageId={bubble.id} onUndone={onUndone} /> : null}
+        {bubble.undoable && bubble.runId && !isStreaming ? (
+          <UndoButton runId={bubble.runId} />
+        ) : null}
       </div>
     </div>
   );
 }
 
-export function CoachPanel({
-  initial,
-  effort,
-  diningMode,
-  pending,
-  weekDays,
-}: {
-  initial: CoachMessage[];
-  effort: ReasoningEffort | null;
-  diningMode: string | null;
-  pending: PendingApproval | null;
-  weekDays: number | null;
-}) {
-  const { setAnchor, ...chat } = useCoachChat(initial, effort, pending);
+export function CoachPanel() {
+  const { setAnchor, ...chat } = useCoachChat();
+  const weekDays = chat.weekDays;
   const weeklySummaryLabel =
     weekDays != null
       ? `Weekly summary (last ${weekDays} day${weekDays === 1 ? "" : "s"})`
       : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {diningMode ? null : <DiningModeAsk />}
-      <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto fade-r [scrollbar-width:none] sm:flex-wrap">
-        {weeklySummaryLabel ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={chat.loading}
-            onClick={() => void chat.askSummary()}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            {weeklySummaryLabel}
-          </Button>
-        ) : null}
-        {QUICK.map((q) => (
-          <Button
-            key={q}
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={chat.loading}
-            onClick={() => void chat.ask(q)}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            {q}
-          </Button>
-        ))}
-        </div>
-        {chat.bubbles.length ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Clear conversation"
-            disabled={chat.loading}
-            onClick={() => chat.setConfirmOpen(true)}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            <RotateCcw className="size-4" strokeWidth={1.5} />
-          </Button>
-        ) : null}
-      </div>
-
-      {chat.bubbles.length || chat.loading || chat.streaming || chat.pending ? (
-        <div className="scroll-slim min-h-0 flex-1 space-y-8 overflow-y-auto pt-block pr-1">
-          {chat.bubbles.map((bubble) => (
-            <Turn
-              key={bubble.id}
-              bubble={bubble}
-              isLastUser={!chat.loading && bubble.id === chat.lastUserId}
-              onEdit={chat.editLastUserMessage}
-              onUndone={(content) => chat.markUndone(bubble.id, content)}
-            />
-          ))}
-          {chat.reasoning ? <Thoughts text={chat.reasoning} /> : null}
-          {chat.streaming ? <Markdown text={chat.streaming} /> : null}
-          {chat.status ? (
-            <p className="flex items-center gap-2 text-meta text-muted-foreground">
-              <Spinner className="size-4" />
-              {chat.status}...
-            </p>
-          ) : null}
-          {chat.pending ? (
-            <ApprovalCard
-              key={chat.pending.approvalId}
-              previews={chat.pending.previews}
-              busy={chat.loading}
-              onDecide={(approved, itemId) =>
-                void chat.decide(approved, itemId)
-              }
-            />
-          ) : null}
-          <div ref={setAnchor} />
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 items-center justify-center py-block">
-          <p className="max-w-[38ch] text-center text-body text-muted-foreground">
-            Ask anything about today, your week, or what to eat next. The coach
-            reads your logged data and remembers this conversation.
-          </p>
-        </div>
-      )}
-
-      <div className="shrink-0 bg-background pt-3">
-        <Surface
-          level="raised"
-          pad="inset"
-          className="focus-within:border-ring"
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void chat.ask();
-            }}
-            className="flex items-end gap-2"
-          >
-            <textarea
-              value={chat.question}
-              onChange={(e) => chat.setQuestion(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void chat.ask();
-                }
-              }}
-              rows={1}
-              placeholder="Write a message..."
-              aria-label="Write a message"
-              className="scroll-slim max-h-40 min-w-0 flex-1 resize-none self-center bg-transparent px-2.5 py-1.5 text-body outline-none field-sizing-content placeholder:text-faint"
-            />
-            {chat.effort ? (
-              <EffortMenu
-                effort={chat.effort}
-                disabled={chat.loading}
-                onChange={chat.setEffort}
-              />
-            ) : null}
-            {chat.loading ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-block overflow-hidden">
+      {chat.hasAi === false ? (
+        <EmptyState
+          size="sm"
+          title="AI coaching is off"
+          body="Add your OpenRouter API key to get real answers. Without it you only get a rule-based snapshot."
+          action={
+            <Button variant="solid" asChild>
+              <Link href="/settings/ai">Set up AI</Link>
+            </Button>
+          }
+        />
+      ) : null}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {chat.diningMode === null ? <DiningModeAsk /> : null}
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto fade-r [scrollbar-width:none] sm:flex-wrap">
+            {weeklySummaryLabel ? (
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
-                onClick={chat.stop}
-                className="shrink-0"
+                size="sm"
+                disabled={chat.loading}
+                onClick={() => void chat.askSummary()}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
               >
-                <Square className="size-4" strokeWidth={1.5} />
-                Stop
+                {weeklySummaryLabel}
               </Button>
-            ) : (
-              <Button type="submit" size="sm" className="shrink-0">
-                <Sparkles className="size-4" strokeWidth={1.5} />
-                Ask
+            ) : null}
+            {QUICK.map((q) => (
+              <Button
+                key={q}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={chat.loading}
+                onClick={() => void chat.ask(q)}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                {q}
               </Button>
-            )}
-          </form>
-        </Surface>
-      </div>
+            ))}
+          </div>
+          {chat.bubbles.length ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Clear conversation"
+              disabled={chat.loading}
+              onClick={() => chat.setConfirmOpen(true)}
+              className="shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw className="size-4" strokeWidth={1.5} />
+            </Button>
+          ) : null}
+        </div>
 
-      <ConfirmDialog
-        open={chat.confirmOpen}
-        onOpenChange={chat.setConfirmOpen}
-        title="Clear this conversation?"
-        body="The messages are deleted. What the coach learned about you stays."
-        confirmLabel="Clear"
-        tone="destructive"
-        onConfirm={chat.clear}
-      />
+        {chat.bubbles.length || chat.loading || chat.pending ? (
+          <div className="scroll-slim min-h-0 flex-1 space-y-8 overflow-y-auto pt-block pr-1">
+            {chat.bubbles.map((bubble) => (
+              <Turn
+                key={bubble.id}
+                bubble={bubble}
+                isLastUser={!chat.loading && bubble.id === chat.lastUserId}
+                onEdit={chat.editLastUserMessage}
+              />
+            ))}
+            {chat.status ? (
+              <p className="flex items-center gap-2 text-meta text-muted-foreground">
+                <Spinner className="size-4" />
+                {chat.status}...
+              </p>
+            ) : null}
+            {chat.pending ? (
+              <ApprovalCard
+                key={chat.pending.approvalIds.join()}
+                previews={chat.pending.previews}
+                busy={chat.loading}
+                onDecide={(approved) => void chat.decide(approved)}
+              />
+            ) : null}
+            <div ref={setAnchor} />
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 items-center justify-center py-block">
+            <p className="max-w-[38ch] text-center text-body text-muted-foreground">
+              Ask anything about today, your week, or what to eat next. The
+              coach reads your logged data and remembers this conversation.
+            </p>
+          </div>
+        )}
+
+        <div className="shrink-0 bg-background pt-3">
+          <Surface
+            level="raised"
+            pad="inset"
+            className="focus-within:border-ring"
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void chat.ask();
+              }}
+              className="flex items-end gap-2"
+            >
+              <textarea
+                value={chat.question}
+                onChange={(e) => chat.setQuestion(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void chat.ask();
+                  }
+                }}
+                rows={1}
+                placeholder="Write a message..."
+                aria-label="Write a message"
+                className="scroll-slim max-h-40 min-w-0 flex-1 resize-none self-center bg-transparent px-2.5 py-1.5 text-body outline-none field-sizing-content placeholder:text-faint"
+              />
+              {chat.effort ? (
+                <EffortMenu
+                  effort={chat.effort}
+                  disabled={chat.loading}
+                  onChange={chat.setEffort}
+                />
+              ) : null}
+              {chat.loading ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={chat.stop}
+                  className="shrink-0"
+                >
+                  <Square className="size-4" strokeWidth={1.5} />
+                  Stop
+                </Button>
+              ) : (
+                <Button type="submit" size="sm" className="shrink-0">
+                  <Sparkles className="size-4" strokeWidth={1.5} />
+                  Ask
+                </Button>
+              )}
+            </form>
+          </Surface>
+        </div>
+
+        <ConfirmDialog
+          open={chat.confirmOpen}
+          onOpenChange={chat.setConfirmOpen}
+          title="Clear this conversation?"
+          body="The messages are deleted. What the coach learned about you stays."
+          confirmLabel="Clear"
+          tone="destructive"
+          onConfirm={chat.clear}
+        />
+      </div>
     </div>
   );
 }

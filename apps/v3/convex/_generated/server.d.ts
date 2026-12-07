@@ -31,6 +31,8 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly CLERK_JWT_ISSUER_DOMAIN: string;
+  readonly INTEGRATIONS_ENC_KEY: string | undefined;
+  readonly INTEGRATIONS_ENC_KEY_OLD: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;
 };
 

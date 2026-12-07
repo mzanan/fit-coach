@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { Surface } from "@/components/ui/Surface";
 import { ImportFileList } from "@/components/import/ImportFileList";
-import type { ImportFileStatus } from "@/lib/importStream";
+import type { ImportFileStatus } from "@/lib/mdImportStatus";
 
 export function ImportProgress({
   progress,

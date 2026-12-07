@@ -1,6 +1,6 @@
 import type { Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { writeSource } from "../schema";
 
 export type WriteSource = Infer<typeof writeSource>;
@@ -16,3 +16,5 @@ export type UserMutationCtx = MutationCtx & {
   user: Doc<"users">;
   write: WriteContext;
 };
+
+export type UserQueryCtx = QueryCtx & { user: Doc<"users"> };

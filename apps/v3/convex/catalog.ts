@@ -16,6 +16,7 @@ import {
   optionalMacroFields,
 } from "@/lib/validation";
 import type { Doc, Id } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
 import { userMutation, userQuery } from "./functions";
 import {
   activeItems,
@@ -146,21 +147,28 @@ export const list = userQuery({
     (await activeItems(ctx.db, ctx.user._id)).sort(byNameThenId),
 });
 
+export async function searchCatalogOf(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  queries: string[],
+) {
+  const docs = (await activeItems(ctx.db, userId)).sort(byNameThenId);
+  const aliases = await liveAliases(ctx.db, userId, docs);
+  const uses = new Map<string, number>(
+    docs.map((doc) => [doc._id, doc.timesLogged]),
+  );
+  return buildCatalogSearch({
+    terms: searchTerms(queries),
+    items: docs.map(catalogEntry),
+    aliases,
+    uses,
+  });
+}
+
 export const search = userQuery({
   args: { queries: v.array(v.string()) },
-  handler: async (ctx, { queries }) => {
-    const docs = (await activeItems(ctx.db, ctx.user._id)).sort(byNameThenId);
-    const aliases = await liveAliases(ctx.db, ctx.user._id, docs);
-    const uses = new Map<string, number>(
-      docs.map((doc) => [doc._id, doc.timesLogged]),
-    );
-    return buildCatalogSearch({
-      terms: searchTerms(queries),
-      items: docs.map(catalogEntry),
-      aliases,
-      uses,
-    });
-  },
+  handler: async (ctx, { queries }) =>
+    searchCatalogOf(ctx, ctx.user._id, queries),
 });
 
 export const sizeVariants = userQuery({

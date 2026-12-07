@@ -9,18 +9,15 @@ import { Pill } from "@/components/ui/Pill";
 import { SearchField } from "@/components/ui/SearchField";
 import { Segmented } from "@/components/ui/Segmented";
 import { Surface } from "@/components/ui/Surface";
-import {
-  useAiSettings,
-  type KeyedModelLists,
-} from "@/components/settings/useAiSettings";
-import type { AiSetup } from "@/lib/ai/aiCredentials";
-import type { ModelInfo } from "@/lib/ai/capabilities";
+import { useAiSettings } from "@/components/settings/useAiSettings";
+import type { ModelInfo } from "@/lib/ai/modelCatalog";
 import {
   AI_PROVIDERS,
   KEY_PLACEHOLDER,
   PROVIDER_LABEL,
 } from "@/lib/ai/options";
 import { cn } from "@/lib/utils";
+import type { AiSetupView } from "@/types/aiSetup";
 
 const PROVIDER_OPTIONS = AI_PROVIDERS.map((value) => ({
   value,
@@ -28,10 +25,7 @@ const PROVIDER_OPTIONS = AI_PROVIDERS.map((value) => ({
 }));
 
 interface AiCardProps {
-  setup: AiSetup;
-  openrouterModels: ModelInfo[];
-  openrouterFailed: boolean;
-  keyed: KeyedModelLists;
+  setup: AiSetupView;
 }
 
 function ModelRow({
@@ -68,15 +62,8 @@ function ModelRow({
   );
 }
 
-export function AiCard({
-  setup,
-  openrouterModels,
-  openrouterFailed,
-  keyed,
-}: AiCardProps) {
-  const ai = useAiSettings(setup, openrouterModels, keyed);
-  const listFailed =
-    ai.listFailed || (ai.provider === "openrouter" && openrouterFailed);
+export function AiCard({ setup }: AiCardProps) {
+  const ai = useAiSettings(setup);
 
   return (
     <div className="space-y-block">
@@ -167,9 +154,11 @@ export function AiCard({
                 </div>
               ) : (
                 <p className="px-3.5 py-6 text-center text-meta text-muted-foreground">
-                  {listFailed
-                    ? `Could not load ${PROVIDER_LABEL[ai.provider]}'s model list. Your key stays saved, reload to retry.`
-                    : "No models match your search."}
+                  {ai.listLoading
+                    ? "Loading models..."
+                    : ai.listFailed
+                      ? `Could not load ${PROVIDER_LABEL[ai.provider]}'s model list. Your key stays saved, reload to retry.`
+                      : "No models match your search."}
                 </p>
               )}
               {ai.hiddenCount > 0 ? (

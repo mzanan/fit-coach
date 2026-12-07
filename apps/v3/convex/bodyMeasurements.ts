@@ -6,7 +6,7 @@ import {
   measurementTypeSchema,
 } from "@/lib/bodyInputs";
 import { todayLogicalDay } from "@/lib/dates";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import { latestMeasurement } from "./model/body";
 import { parseInput } from "./model/validate";
 import { dayConfigOf, getProfile } from "./model/profiles";
@@ -34,7 +34,7 @@ async function insertMeasurement(
   return { type, value, logicalDay };
 }
 
-export const log = userMutation({
+export const logWrite = userWrite({
   args: {
     type: v.string(),
     value: v.optional(v.union(v.number(), v.null())),
@@ -50,6 +50,8 @@ export const log = userMutation({
     );
   },
 });
+
+export const log = userMutation(logWrite);
 
 export const logMeasurements = userMutation({
   args: {

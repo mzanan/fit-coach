@@ -9,7 +9,7 @@ import { Surface } from "@/components/ui/Surface";
 import { Textarea } from "@/components/ui/Textarea";
 import { ImportFileList } from "@/components/import/ImportFileList";
 import type { Attachment } from "@/components/import/useMdImport";
-import type { ImportFileStatus } from "@/lib/importStream";
+import type { ImportFileStatus } from "@/lib/mdImportStatus";
 
 export function ImportForm({
   mdText,

@@ -410,11 +410,68 @@ export default defineSchema({
     error: v.optional(v.string()),
     textHash: v.optional(v.string()),
     result: v.optional(v.string()),
+    runId: v.optional(v.id("importRuns")),
     startedAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_user_name", ["userId", "name"])
     .index("by_legacyId", ["legacyId"]),
+
+  importRuns: defineTable({
+    userId: v.id("users"),
+    createdAt: v.number(),
+    status: v.union(
+      v.literal("running"),
+      v.literal("done"),
+      v.literal("cancelled"),
+      v.literal("error"),
+    ),
+    cancelled: v.boolean(),
+    dismissed: v.boolean(),
+    files: v.array(
+      v.object({
+        name: v.string(),
+        storageId: v.optional(v.id("_storage")),
+        status: v.union(
+          v.literal("pending"),
+          v.literal("processing"),
+          v.literal("done"),
+          v.literal("error"),
+          v.literal("cancelled"),
+        ),
+        cached: v.boolean(),
+        error: v.optional(v.string()),
+      }),
+    ),
+    error: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_user_created", ["userId", "createdAt"]),
+
+  importChunks: defineTable({
+    userId: v.id("users"),
+    createdAt: v.number(),
+    runId: v.id("importRuns"),
+    fileName: v.string(),
+    index: v.number(),
+    total: v.number(),
+    cacheHash: v.string(),
+    text: v.optional(v.string()),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("running"),
+      v.literal("retrying"),
+      v.literal("done"),
+      v.literal("skipped"),
+      v.literal("failed"),
+      v.literal("cancelled"),
+    ),
+    attempts: v.number(),
+    result: v.optional(v.string()),
+    error: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_user_hash", ["userId", "cacheHash", "status"])
+    .index("by_run_file_status", ["runId", "fileName", "status", "index"]),
 
   writeReceipts: defineTable({
     userId: v.id("users"),
@@ -425,6 +482,37 @@ export default defineSchema({
     receiptJson: v.optional(v.string()),
     createdAt: v.number(),
   }).index("by_user_key", ["userId", "key"]),
+
+  coachTurns: defineTable({
+    userId: v.id("users"),
+    threadId: v.string(),
+    runId: v.optional(v.string()),
+    order: v.optional(v.number()),
+    startedAt: v.number(),
+    endedAt: v.optional(v.number()),
+    outcome: v.optional(v.string()),
+    summary: v.optional(v.boolean()),
+    hiddenPrompt: v.optional(v.boolean()),
+    limited: v.optional(v.boolean()),
+    analyticsConsent: v.boolean(),
+    receipts: v.optional(v.string()),
+    learned: v.optional(v.array(v.string())),
+    notice: v.optional(v.string()),
+    warning: v.optional(v.string()),
+    daySummary: v.optional(v.string()),
+    ruleBased: v.optional(v.boolean()),
+    failure: v.optional(v.string()),
+    undoneAt: v.optional(v.number()),
+  })
+    .index("by_user_started", ["userId", "startedAt"])
+    .index("by_user_run", ["userId", "runId"])
+    .index("by_thread_order", ["threadId", "order"]),
+
+  modelCatalogCache: defineTable({
+    key: v.string(),
+    value: v.string(),
+    expiresAt: v.number(),
+  }).index("by_key", ["key"]),
 
   writeChanges: defineTable({
     ...owned,

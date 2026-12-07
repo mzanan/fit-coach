@@ -1,23 +1,43 @@
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
-import { STALE_IMPORT_MS } from "./importFiles";
-import { setup } from "./testing/harness.fixture";
+import type { Id } from "./_generated/dataModel";
+import {
+  advanceFile,
+  cachedFile,
+  clearFiles,
+  failProcessingFiles,
+  finishFile,
+  noteFileRetry,
+  startFile,
+  STALE_IMPORT_MS,
+  touchFile,
+} from "./importFiles";
+import { ownedFixtures } from "./testing/tables.fixture";
+import { setup, type Harness } from "./testing/harness.fixture";
+
+async function newRun(h: Harness): Promise<Id<"importRuns">> {
+  return await h.t.run((ctx) =>
+    ctx.db.insert(
+      "importRuns",
+      ownedFixtures.importRuns({ userId: h.userAId }),
+    ),
+  );
+}
 
 describe("importFiles", () => {
   it("tracks one file per name through progress and finish", async () => {
-    const { t, asA } = await setup();
-    await asA.mutation(api.importFiles.start, {
-      name: "a.md",
-      chunkTotal: 3,
-      textHash: "h1",
-    });
-    await asA.mutation(api.importFiles.progress, {
-      name: "a.md",
-      chunkIndex: 2,
-    });
-    await asA.mutation(api.importFiles.noteRetry, {
-      name: "a.md",
-      note: "retrying",
+    const h = await setup();
+    const { t, asA, userAId } = h;
+    const runId = await newRun(h);
+    await t.run(async (ctx) => {
+      await startFile(ctx, userAId, {
+        name: "a.md",
+        chunkTotal: 3,
+        textHash: "h1",
+        runId,
+      });
+      await advanceFile(ctx, userAId, "a.md", 2);
+      await noteFileRetry(ctx, userAId, "a.md", "retrying");
     });
     expect((await asA.query(api.importFiles.list, {}))[0]).toMatchObject({
       name: "a.md",
@@ -26,104 +46,84 @@ describe("importFiles", () => {
       chunkTotal: 3,
       error: "retrying",
     });
-    await asA.mutation(api.importFiles.finish, {
-      name: "a.md",
-      error: null,
-      result: '{"meals":[]}',
+    await t.run(async (ctx) => {
+      await advanceFile(ctx, userAId, "a.md", 5);
+      await finishFile(ctx, userAId, "a.md", null);
     });
-    expect(
-      await asA.query(api.importFiles.cached, { name: "a.md", textHash: "h1" }),
-    ).toBe('{"meals":[]}');
-    expect(
-      await asA.query(api.importFiles.cached, { name: "a.md", textHash: "h2" }),
-    ).toBeNull();
-    expect(await asA.query(api.importFiles.savedResults, {})).toEqual([
-      '{"meals":[]}',
-    ]);
-    await asA.mutation(api.importFiles.start, {
-      name: "a.md",
-      chunkTotal: 1,
-      textHash: "h2",
+    expect((await asA.query(api.importFiles.list, {}))[0]).toMatchObject({
+      status: "done",
+      chunkIndex: 3,
+      error: null,
+    });
+    await t.run(async (ctx) => {
+      expect((await cachedFile(ctx, userAId, "a.md", "h1"))?.runId).toBe(runId);
+      expect(await cachedFile(ctx, userAId, "a.md", "h2")).toBeNull();
+      await startFile(ctx, userAId, {
+        name: "a.md",
+        chunkTotal: 1,
+        textHash: "h2",
+        runId,
+      });
     });
     expect(
       await t.run((ctx) => ctx.db.query("importFiles").collect()),
     ).toHaveLength(1);
-    expect(await asA.query(api.importFiles.savedResults, {})).toEqual([]);
+    expect((await asA.query(api.importFiles.list, {}))[0]).toMatchObject({
+      status: "processing",
+      chunkIndex: 0,
+      chunkTotal: 1,
+    });
   });
 
-  it("fails processing and stale files, touches only processing ones, and clears", async () => {
-    const { t, asA, userAId } = await setup();
+  it("fails processing files by name, touches only processing ones, and clears", async () => {
+    const h = await setup();
+    const { t, asA, userAId } = h;
+    const runId = await newRun(h);
     const longAgo = Date.now() - STALE_IMPORT_MS - 60_000;
     await t.run(async (ctx) => {
-      const row = {
+      await ctx.db.insert("importFiles", {
         userId: userAId,
-        chunkIndex: 0,
+        chunkIndex: 1,
         chunkTotal: 1,
         createdAt: longAgo,
         startedAt: longAgo,
         updatedAt: longAgo,
-      };
-      await ctx.db.insert("importFiles", {
-        ...row,
-        name: "old.md",
-        status: "processing",
-      });
-      await ctx.db.insert("importFiles", {
-        ...row,
         name: "done.md",
         status: "done",
       });
+      await startFile(ctx, userAId, { name: "new.md", chunkTotal: 1, runId });
+      await startFile(ctx, userAId, { name: "other.md", chunkTotal: 1, runId });
+      await touchFile(ctx, userAId, "done.md");
+      await failProcessingFiles(ctx, userAId, "stopped", ["new.md"]);
     });
-    await asA.mutation(api.importFiles.start, {
-      name: "new.md",
-      chunkTotal: 1,
-      textHash: "h",
-    });
-    await asA.mutation(api.importFiles.touch, { name: "done.md" });
-    await asA.mutation(api.importFiles.failStale, { reason: "stale" });
-    const afterStale = await asA.query(api.importFiles.list, {});
-    expect(afterStale.find((file) => file.name === "old.md")).toMatchObject({
-      status: "error",
-      error: "stale",
-    });
-    expect(afterStale.find((file) => file.name === "new.md")?.status).toBe(
-      "processing",
-    );
-    expect(afterStale.find((file) => file.name === "done.md")).toMatchObject({
+    const files = await asA.query(api.importFiles.list, {});
+    expect(files.find((file) => file.name === "done.md")).toMatchObject({
       status: "done",
       updatedAt: longAgo,
     });
+    expect(files.find((file) => file.name === "new.md")).toMatchObject({
+      status: "error",
+      error: "stopped",
+    });
+    expect(files.find((file) => file.name === "other.md")?.status).toBe(
+      "processing",
+    );
     expect(await asA.query(api.importFiles.latestActivity, {})).toBeGreaterThan(
       longAgo,
     );
-
-    await asA.mutation(api.importFiles.failProcessing, { reason: "cancelled" });
-    expect(
-      (await asA.query(api.importFiles.list, {})).find(
-        (file) => file.name === "new.md",
-      ),
-    ).toMatchObject({
-      status: "error",
-      error: "cancelled",
-    });
-    await asA.mutation(api.importFiles.clear, {});
+    await t.run((ctx) => clearFiles(ctx, userAId));
     expect(await asA.query(api.importFiles.list, {})).toEqual([]);
     expect(await asA.query(api.importFiles.latestActivity, {})).toBeNull();
   });
 
-  it("rejects a result over the size limit", async () => {
-    const { asA } = await setup();
-    await asA.mutation(api.importFiles.start, {
-      name: "a.md",
-      chunkTotal: 1,
-      textHash: "h",
-    });
+  it("rejects a retry note over the size limit", async () => {
+    const h = await setup();
+    const runId = await newRun(h);
     await expect(
-      asA.mutation(api.importFiles.finish, {
-        name: "a.md",
-        error: null,
-        result: "x".repeat(901 * 1024),
+      h.t.run(async (ctx) => {
+        await startFile(ctx, h.userAId, { name: "a.md", chunkTotal: 1, runId });
+        await noteFileRetry(ctx, h.userAId, "a.md", "x".repeat(257 * 1024));
       }),
-    ).rejects.toThrow("Import result is");
+    ).rejects.toThrow("Import note is");
   });
 });

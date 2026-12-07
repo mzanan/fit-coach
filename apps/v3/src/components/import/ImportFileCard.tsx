@@ -10,7 +10,7 @@ import {
   estimateRemainingMinutes,
   QUIET_WARNING_S,
   type ImportFileStatus,
-} from "@/lib/importStream";
+} from "@/lib/mdImportStatus";
 
 export function ImportFileCard({ file }: { file: ImportFileStatus }) {
   const etaMinutes = estimateRemainingMinutes(file);

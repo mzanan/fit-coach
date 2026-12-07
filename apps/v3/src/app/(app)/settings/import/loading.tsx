@@ -1,6 +1,6 @@
+import { ImportGateSkeleton } from "@/components/settings/ImportGateSkeleton";
 import { Page } from "@/components/ui/Page";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Surface } from "@/components/ui/Surface";
 
 export default function ImportLoading() {
   return (
@@ -12,13 +12,7 @@ export default function ImportLoading() {
           <Skeleton className="mt-1.5 h-4 w-72" />
         </div>
       </div>
-      <Surface>
-        <Skeleton className="h-40 w-full" />
-        <div className="mt-card grid grid-cols-2 gap-2">
-          <Skeleton className="h-11 w-full" />
-          <Skeleton className="h-11 w-full" />
-        </div>
-      </Surface>
+      <ImportGateSkeleton />
     </Page>
   );
 }

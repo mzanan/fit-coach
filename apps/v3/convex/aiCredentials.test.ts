@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { setup } from "./testing/harness.fixture";
 
 describe("aiCredentials", () => {
   it("saves one ciphertext per provider and makes it active", async () => {
-    const { t, asA } = await setup();
-    await asA.mutation(api.aiCredentials.save, {
+    const { t, asA, userAId } = await setup();
+    await asA.mutation(internal.aiCredentials.save, {
       provider: "groq",
       apiKeyEnc: "c1",
       model: "m1",
     });
-    await asA.mutation(api.aiCredentials.save, {
+    await asA.mutation(internal.aiCredentials.save, {
       provider: "groq",
       apiKeyEnc: "c2",
       model: "m2",
     });
-    await asA.mutation(api.aiCredentials.save, {
+    await asA.mutation(internal.aiCredentials.save, {
       provider: "google",
       apiKeyEnc: "g1",
       model: "gm",
@@ -29,25 +29,25 @@ describe("aiCredentials", () => {
       ],
     });
     expect(
-      await asA.query(api.aiCredentials.providerKey, { provider: "groq" }),
+      await asA.query(internal.aiCredentials.providerKey, { provider: "groq" }),
     ).toBe("c2");
-    expect(await asA.query(api.aiCredentials.activeKey, {})).toMatchObject({
-      provider: "google",
-      apiKeyEnc: "g1",
-    });
+    expect(await asA.query(internal.aiCredentials.viewerId, {})).toBe(userAId);
+    expect(
+      await t.query(internal.aiCredentials.coachActiveKey, { userId: userAId }),
+    ).toMatchObject({ provider: "google", apiKeyEnc: "g1" });
     expect(
       await t.run((ctx) => ctx.db.query("aiCredentials").collect()),
     ).toHaveLength(2);
   });
 
   it("switches, edits and deletes, falling back to the next saved provider", async () => {
-    const { asA } = await setup();
-    await asA.mutation(api.aiCredentials.save, {
+    const { t, asA, userAId } = await setup();
+    await asA.mutation(internal.aiCredentials.save, {
       provider: "groq",
       apiKeyEnc: "c1",
       model: "m1",
     });
-    await asA.mutation(api.aiCredentials.save, {
+    await asA.mutation(internal.aiCredentials.save, {
       provider: "google",
       apiKeyEnc: "g1",
       model: "gm",
@@ -60,10 +60,18 @@ describe("aiCredentials", () => {
     expect(
       await asA.mutation(api.aiCredentials.activate, { provider: "groq" }),
     ).toBe(true);
-    await asA.mutation(api.aiCredentials.updateModel, {
-      provider: "groq",
-      model: "m9",
-    });
+    expect(
+      await asA.mutation(internal.aiCredentials.updateModel, {
+        provider: "groq",
+        model: "m9",
+      }),
+    ).toBe(true);
+    expect(
+      await asA.mutation(internal.aiCredentials.updateModel, {
+        provider: "openrouter",
+        model: "m9",
+      }),
+    ).toBe(false);
     await asA.mutation(api.aiCredentials.updateReasoningEffort, {
       provider: "groq",
       effort: "high",
@@ -82,6 +90,8 @@ describe("aiCredentials", () => {
       active: null,
       saved: [],
     });
-    expect(await asA.query(api.aiCredentials.activeKey, {})).toBeNull();
+    expect(
+      await t.query(internal.aiCredentials.coachActiveKey, { userId: userAId }),
+    ).toBeNull();
   });
 });

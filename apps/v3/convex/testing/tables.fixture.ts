@@ -5,6 +5,12 @@ import type { OwnedTable } from "../model/ownership";
 export interface FixtureRefs {
   userId: Id<"users">;
   itemId?: Id<"catalogItems">;
+  runId?: Id<"importRuns">;
+}
+
+function requireRun(runId: Id<"importRuns"> | undefined): Id<"importRuns"> {
+  if (!runId) throw new Error("An importChunks fixture needs a runId");
+  return runId;
 }
 
 function requireItem(
@@ -202,6 +208,28 @@ export const ownedFixtures: Fixtures = {
     startedAt: createdAt,
     updatedAt: createdAt,
   }),
+  importRuns: ({ userId }) => ({
+    userId,
+    createdAt,
+    status: "done",
+    cancelled: false,
+    dismissed: false,
+    files: [{ name: "notes.md", status: "done", cached: false }],
+    updatedAt: createdAt,
+  }),
+  importChunks: ({ userId, runId }) => ({
+    userId,
+    createdAt,
+    runId: requireRun(runId),
+    fileName: "notes.md",
+    index: 0,
+    total: 1,
+    cacheHash: "hash",
+    status: "done",
+    attempts: 1,
+    result: "{}",
+    updatedAt: createdAt,
+  }),
   writeReceipts: ({ userId }) => ({
     userId,
     key: "coach:run:call",
@@ -218,5 +246,12 @@ export const ownedFixtures: Fixtures = {
     op: "insert",
     docId: "doc",
     after: { name: "Chicken rice" },
+  }),
+  coachTurns: ({ userId }) => ({
+    userId,
+    threadId: "thread",
+    runId: "run",
+    startedAt: createdAt,
+    analyticsConsent: false,
   }),
 };

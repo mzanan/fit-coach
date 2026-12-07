@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { z } from "zod";
 import { dayString } from "@/lib/validation";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import { findDay } from "./model/days";
 import { ensureDay } from "./model/meals";
 import { writeOnce } from "./model/receipts";
@@ -48,7 +48,7 @@ export const ensure = userMutation({
     await ensureDay(ctx, parseInput(dayString, args.day)),
 });
 
-export const close = userMutation({
+export const closeWrite = userWrite({
   args: {
     day: v.string(),
     steps: v.union(v.number(), v.null()),
@@ -82,3 +82,5 @@ export const close = userMutation({
     );
   },
 });
+
+export const close = userMutation(closeWrite);

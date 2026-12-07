@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { RULE_KEY_MAX } from "@/lib/constants";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import { assertTextSize } from "./model/jsonSize";
 import { writeOnce } from "./model/receipts";
 import { activeRules, ruleView, type UserRuleView } from "./model/rules";
@@ -19,7 +19,7 @@ export const getActive = userQuery({
   },
 });
 
-export const save = userMutation({
+export const saveWrite = userWrite({
   args: {
     key: v.string(),
     value: v.string(),
@@ -55,3 +55,5 @@ export const save = userMutation({
     );
   },
 });
+
+export const save = userMutation(saveWrite);

@@ -4,7 +4,7 @@ import {
   workoutSessionInput,
   workoutSetInput,
 } from "@/lib/validation";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import { parseInput } from "./model/validate";
 import { exerciseResolver } from "./model/exerciseCatalog";
 import { requireLiveOwned } from "./model/ownership";
@@ -241,7 +241,7 @@ export const remove = userMutation({
   },
 });
 
-export const logSession = userMutation({
+export const logSessionWrite = userWrite({
   args: {
     day: v.string(),
     session: sessionArg,
@@ -270,3 +270,5 @@ export const logSession = userMutation({
       },
     ),
 });
+
+export const logSession = userMutation(logSessionWrite);

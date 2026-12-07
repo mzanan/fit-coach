@@ -1,15 +1,12 @@
+"use client";
+
 import Link from "next/link";
 
-import type { AiCredential } from "@/lib/ai/aiCredentials";
+import { useAiSetup } from "@/hooks/useAiSetup";
 import { cn } from "@/lib/utils";
 
-export function ActiveModelLabel({
-  credential,
-  className,
-}: {
-  credential: AiCredential | null;
-  className?: string;
-}) {
+export function ActiveModelLabel({ className }: { className?: string }) {
+  const credential = useAiSetup()?.active;
   if (!credential) return null;
 
   return (

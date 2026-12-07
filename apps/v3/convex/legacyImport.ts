@@ -19,6 +19,12 @@ import {
   serializeJson,
 } from "./model/jsonSize";
 import { IMPORT_RESULT_MAX_BYTES } from "./importFiles";
+import {
+  importLegacyChat,
+  legacyChatExchange,
+  legacyChatPage,
+  type ChatImportReport,
+} from "./model/legacyChat";
 import schema from "./schema";
 import { normalizeSearch } from "@/lib/search";
 
@@ -796,4 +802,16 @@ export const recountCatalogItems = internalMutation({
       continueCursor: result.continueCursor,
     };
   },
+});
+
+export const importChatHistory = internalMutation({
+  args: { userId: v.id("users"), rows: v.array(legacyChatExchange) },
+  handler: async (ctx, { userId, rows }): Promise<ChatImportReport> =>
+    importLegacyChat(ctx, userId, rows),
+});
+
+export const chatLegacyIdsPage = internalQuery({
+  args: { userId: v.id("users"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { userId, paginationOpts }) =>
+    legacyChatPage(ctx, userId, paginationOpts),
 });

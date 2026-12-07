@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { seedNewUser } from "./profiles";
 
@@ -20,6 +20,15 @@ async function findUserByToken(ctx: QueryCtx, tokenIdentifier: string) {
 export async function getCurrentUser(ctx: QueryCtx): Promise<Doc<"users">> {
   const identity = await requireIdentity(ctx);
   const user = await findUserByToken(ctx, identity.tokenIdentifier);
+  if (!user) throw new ConvexError("Account not set up yet");
+  return user;
+}
+
+export async function requireUserById(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+): Promise<Doc<"users">> {
+  const user = await ctx.db.get("users", userId);
   if (!user) throw new ConvexError("Account not set up yet");
   return user;
 }

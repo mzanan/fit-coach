@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { fatigueLogInput } from "@/lib/bodyInputs";
 import { todayLogicalDay } from "@/lib/dates";
 import { dayString } from "@/lib/validation";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import { fatigueAverageSince } from "./model/body";
 import { parseInput } from "./model/validate";
 import { dayConfigOf, getProfile } from "./model/profiles";
@@ -11,7 +11,7 @@ import { firstLive, liveOnly } from "./model/tombstones";
 
 const nullableNumber = v.optional(v.union(v.number(), v.null()));
 
-export const save = userMutation({
+export const saveWrite = userWrite({
   args: {
     timeOfDay: v.string(),
     score: nullableNumber,
@@ -68,6 +68,8 @@ export const save = userMutation({
     );
   },
 });
+
+export const save = userMutation(saveWrite);
 
 export const day = userQuery({
   args: { day: v.string() },

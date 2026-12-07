@@ -12,7 +12,7 @@ import {
 } from "@/lib/profileInputs";
 import { targetsSchema } from "@/lib/targets";
 import type { Doc } from "./_generated/dataModel";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import { parseInput } from "./model/validate";
 import { recordTargetsEdit, targetFieldsOf } from "./model/plans";
 import { dayConfigOf, getProfile, requireProfile } from "./model/profiles";
@@ -48,7 +48,7 @@ export const get = userQuery({
   handler: async (ctx) => getProfile(ctx, ctx.user._id),
 });
 
-export const updateTargets = userMutation({
+export const updateTargetsWrite = userWrite({
   args: { targets: targetsArg, idempotencyKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const targets = parseInput(targetsSchema, args.targets);
@@ -71,6 +71,8 @@ export const updateTargets = userMutation({
     );
   },
 });
+
+export const updateTargets = userMutation(updateTargetsWrite);
 
 export const updateCoachRules = userMutation({
   args: { rules: v.string() },
@@ -145,7 +147,7 @@ export const updateSettings = userMutation({
   },
 });
 
-export const setCurrentLocation = userMutation({
+export const setCurrentLocationWrite = userWrite({
   args: {
     location: v.union(v.string(), v.null()),
     idempotencyKey: v.optional(v.string()),
@@ -168,3 +170,5 @@ export const setCurrentLocation = userMutation({
     );
   },
 });
+
+export const setCurrentLocation = userMutation(setCurrentLocationWrite);

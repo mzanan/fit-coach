@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ImportedTable } from "../../convex/legacyImport";
 import { convexRows, type ConvexCall } from "./convexCli";
+import { CHAT_TABLE, importedChatIds, readCoachHistory } from "./importChat";
 import {
   compareParity,
   macrosByDay,
@@ -48,6 +49,9 @@ async function neonSnapshot(
   counts["catalogItems.components"] = children.components;
   counts["workouts.exercises"] = children.exercises;
   counts["workouts.sets"] = children.sets;
+  counts[CHAT_TABLE] = (
+    await readCoachHistory(reader, userId)
+  ).legacyIds.length;
 
   const days = await reader.query<DayMacros & { day: string }>(
     `SELECT "logical_day" AS "day", count(*)::int AS "meals",
@@ -171,6 +175,7 @@ async function convexSnapshot(
     )
   ).filter((row) => row.legacyId !== undefined);
   counts.memoryFiles = memory.length;
+  counts[CHAT_TABLE] = (await importedChatIds(call, userId)).size;
 
   return {
     counts,

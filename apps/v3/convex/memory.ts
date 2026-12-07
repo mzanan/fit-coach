@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { MEMORY_COMMANDS } from "@/lib/constants";
 import { memoryCommandInput } from "@/lib/history/memorySchemas";
-import { userMutation, userQuery } from "./functions";
+import { userMutation, userQuery, userWrite } from "./functions";
 import {
   listMemoryFiles,
   runMemoryCommand,
@@ -23,7 +23,7 @@ export const list = userQuery({
     })),
 });
 
-export const run = userMutation({
+export const runWrite = userWrite({
   args: {
     command: memoryCommand,
     path: v.optional(v.string()),
@@ -52,3 +52,5 @@ export const run = userMutation({
     );
   },
 });
+
+export const run = userMutation(runWrite);

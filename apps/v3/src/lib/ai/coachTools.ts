@@ -95,7 +95,7 @@ import {
   type WorkoutSessionInput,
 } from "@/lib/data/workouts";
 import { db, schema } from "@/lib/db";
-import type { CatalogItem, Profile } from "@/lib/db/schema";
+import type { Profile } from "@/lib/db/schema";
 import { round } from "@/lib/utils";
 import { alcoholGrams, measurementValue, workoutSessionInput } from "@/lib/validation";
 import {
@@ -752,7 +752,7 @@ export function buildCoachTools(
             category,
             company,
             deliveryOnly: delivery_only,
-          }).filter((item): item is CatalogItem & Macros => hasMacros(item));
+          }).filter((item): item is typeof item & Macros => hasMacros(item));
 
           const items = candidates
             .filter((item) => fits(item, remaining, bands))

@@ -6,7 +6,7 @@ import type { DataModel, Doc, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { updateMealCounters } from "./counters";
 import { HISTORY_ROW_MAX_BYTES, serializeJson } from "./jsonSize";
-import type { UserMutationCtx } from "./writeContext";
+import type { LiveWriteSource, UserMutationCtx } from "./writeContext";
 
 export const AUDITED_TABLES = [
   "profiles",
@@ -36,8 +36,12 @@ export const UNAUDITED_TABLES = [
   "aiCredentials",
   "aiEvents",
   "importFiles",
+  "importRuns",
+  "importChunks",
   "writeReceipts",
   "writeChanges",
+  "coachTurns",
+  "modelCatalogCache",
 ] as const satisfies readonly TableNames[];
 
 export type AuditedTable = (typeof AUDITED_TABLES)[number];
@@ -109,6 +113,7 @@ triggers.register("meals", (ctx, change) =>
 export function withHistory<C extends MutationCtx>(
   ctx: C,
   user: Doc<"users">,
+  source: LiveWriteSource = "app",
 ): C & UserMutationCtx {
-  return triggers.wrapDB({ ...ctx, user, write: { source: "app" } });
+  return triggers.wrapDB({ ...ctx, user, write: { source } });
 }

@@ -5,11 +5,17 @@ import {
   isReasoningEffort,
   REASONING_EFFORTS,
   type AiProvider,
-  type ReasoningEffort,
 } from "@/lib/ai/options";
+import type { AiCredentialView, AiSetupView } from "@/types/aiSetup";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { userMutation, userQuery } from "./functions";
+import {
+  coachQuery,
+  internalUserMutation,
+  internalUserQuery,
+  userMutation,
+  userQuery,
+} from "./functions";
 import { getProfile, requireProfile } from "./model/profiles";
 import { assertTextSize } from "./model/jsonSize";
 import type { UserMutationCtx } from "./model/writeContext";
@@ -20,17 +26,6 @@ const aiProvider = v.union(
 const reasoningEffort = v.union(
   ...REASONING_EFFORTS.map((effort) => v.literal(effort)),
 );
-
-export interface AiCredentialView {
-  provider: AiProvider;
-  model: string;
-  reasoningEffort: ReasoningEffort;
-}
-
-export interface AiSetupView {
-  active: AiCredentialView | null;
-  saved: AiCredentialView[];
-}
 
 export interface ActiveKeyView extends AiCredentialView {
   apiKeyEnc: string;
@@ -100,17 +95,28 @@ export const setup = userQuery({
   handler: async (ctx): Promise<AiSetupView> => aiSetup(ctx, ctx.user._id),
 });
 
-export const activeKey = userQuery({
+async function activeKeyOf(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+): Promise<ActiveKeyView | null> {
+  const { active } = await aiSetup(ctx, userId);
+  if (!active) return null;
+  const [row] = await credentialRows(ctx, userId, active.provider);
+  return row ? { ...active, apiKeyEnc: row.apiKeyEnc } : null;
+}
+
+export const coachActiveKey = coachQuery({
   args: {},
-  handler: async (ctx): Promise<ActiveKeyView | null> => {
-    const { active } = await aiSetup(ctx, ctx.user._id);
-    if (!active) return null;
-    const [row] = await credentialRows(ctx, ctx.user._id, active.provider);
-    return row ? { ...active, apiKeyEnc: row.apiKeyEnc } : null;
-  },
+  handler: async (ctx): Promise<ActiveKeyView | null> =>
+    activeKeyOf(ctx, ctx.user._id),
 });
 
-export const providerKey = userQuery({
+export const viewerId = internalUserQuery({
+  args: {},
+  handler: async (ctx): Promise<Id<"users">> => ctx.user._id,
+});
+
+export const providerKey = internalUserQuery({
   args: { provider: aiProvider },
   handler: async (ctx, { provider }): Promise<string | null> => {
     const [row] = await credentialRows(ctx, ctx.user._id, provider);
@@ -118,7 +124,7 @@ export const providerKey = userQuery({
   },
 });
 
-export const save = userMutation({
+export const save = internalUserMutation({
   args: { provider: aiProvider, apiKeyEnc: v.string(), model: v.string() },
   handler: async (ctx, { provider, apiKeyEnc, model }) => {
     if (!apiKeyEnc || !model)
@@ -164,16 +170,18 @@ export const activate = userMutation({
   },
 });
 
-export const updateModel = userMutation({
+export const updateModel = internalUserMutation({
   args: { provider: aiProvider, model: v.string() },
-  handler: async (ctx, { provider, model }) => {
+  handler: async (ctx, { provider, model }): Promise<boolean> => {
     if (!model) throw new ConvexError("Model is required");
-    for (const row of await credentialRows(ctx, ctx.user._id, provider)) {
+    const rows = await credentialRows(ctx, ctx.user._id, provider);
+    for (const row of rows) {
       await ctx.db.patch("aiCredentials", row._id, {
         model,
         updatedAt: Date.now(),
       });
     }
+    return rows.length > 0;
   },
 });
 

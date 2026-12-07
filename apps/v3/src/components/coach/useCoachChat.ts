@@ -1,427 +1,163 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useUIMessages } from "@convex-dev/agent/react";
+import { api } from "@convex/_generated/api";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  clearCoachChat,
-  updateReasoningEffortAction,
-} from "@/lib/actions/coach";
-import type { DaySummary } from "@/lib/ai/coach";
+import { useAiSetup } from "@/hooks/useAiSetup";
 import type { ReasoningEffort } from "@/lib/ai/options";
-import {
-  isStaleStream,
-  lastUserBubbleId,
-  localBubble,
-  reattachTarget,
-  toBubbles,
-  type ChatBubble,
-  type ReattachTarget,
-} from "@/lib/coachBubbles";
-import { INTERRUPTED_ANSWER } from "@/lib/constants";
-import type {
-  CoachMessage,
-  CoachMessageStatus,
-} from "@/lib/data/coachMessages";
-import type { PendingPreview } from "@/lib/data/coachPendingWrite";
-import { readNdjson } from "@/lib/ndjson";
+import { cookieGrantsConsent } from "@/lib/consentCookie";
+import { convexErrorText } from "@/lib/convexErrorText";
+import { coachChatView, THINKING_STATUS } from "@/lib/coachTurnView";
 
-export type { ChatBubble } from "@/lib/coachBubbles";
+export type { CoachBubble as ChatBubble } from "@/lib/coachTurnView";
 
-export interface PendingApproval {
-  approvalId: string;
-  previews: PendingPreview[];
-  question: string | null;
-}
+const INITIAL_MESSAGES = 100;
 
-type CoachStreamEvent =
-  | { type: "status"; tool: string }
-  | { type: "reasoning"; text: string }
-  | { type: "delta"; text: string }
-  | { type: "question"; text: string }
-  | { type: "started"; assistantId: string; ids: string[] }
-  | { type: "rate_limited"; retryAfterMs?: number }
-  | {
-      type: "done";
-      text: string;
-      generated: boolean;
-      daySummary?: DaySummary;
-      stopped?: boolean;
-      learned?: string[];
-      undoable?: boolean;
-    }
-  | {
-      type: "approval";
-      approvalId: string;
-      previews: PendingPreview[];
-      logged?: string;
-      daySummary?: DaySummary;
-    }
-  | { type: "error" };
-
-const REATTACH_POLL_MS = 2000;
-const STATUS: Record<string, string> = {
-  thinking: "Thinking",
-  get_today: "Reading today's meals and targets",
-  search_catalog: "Searching your catalog",
-  get_workouts: "Reading your recent workouts",
-  get_body_scans: "Reading your body scans",
-  get_progress_overview: "Reading your full progress history",
-  log_meal: "Preparing to log a meal",
-};
-
-export function useCoachChat(
-  initial: CoachMessage[],
-  initialEffort: ReasoningEffort | null,
-  initialPending: PendingApproval | null,
-) {
-  const [effort, setEffortState] = useState(initialEffort);
-  const [bubbles, setBubbles] = useState<ChatBubble[]>(() => [
-    ...toBubbles(initial),
-    ...(initialPending?.question
-      ? [localBubble("user", initialPending.question)]
-      : []),
-  ]);
-  const [pending, setPending] = useState<PendingApproval | null>(
-    initialPending,
-  );
-  const [question, setQuestion] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const [streaming, setStreaming] = useState("");
-  const [reasoning, setReasoning] = useState("");
-  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
-  const [controller, setController] = useState<AbortController | null>(null);
-  const [streamingExchange, setStreamingExchange] = useState<{
-    ids: string[];
-  } | null>(null);
-  const [reattach, setReattach] = useState<ReattachTarget[]>(() => {
-    const target = reattachTarget(initial);
-    return target ? [target] : [];
+export function useCoachChat() {
+  const { isAuthenticated } = useConvexAuth();
+  const authed = isAuthenticated ? {} : "skip";
+  const threadId = useQuery(api.coach.chat.thread, authed);
+  const threadArgs = threadId ? { threadId } : "skip";
+  const messages = useUIMessages(api.coach.chat.messages, threadArgs, {
+    initialNumItems: INITIAL_MESSAGES,
+    stream: true,
   });
-  const router = useRouter();
-  const activeUrlRef = useRef<string | null>(null);
-  const pendingStopRef = useRef(false);
+  const turns = useQuery(api.coach.chat.turns, threadArgs);
+  const approval = useQuery(api.coach.chat.approval, threadArgs);
+  const serverBusy = useQuery(api.coach.chat.busy, authed);
+  const status = useQuery(api.coach.chat.status, authed);
+  const ai = useAiSetup();
+  const sendTurn = useMutation(api.coach.chat.send);
+  const decideTurn = useMutation(api.coach.chat.decide);
+  const stopTurn = useMutation(api.coach.chat.stop);
+  const clearChat = useMutation(api.coach.chat.clear);
+  const updateEffort = useMutation(api.aiCredentials.updateReasoningEffort);
+  const checkTools = useAction(api.coach.capability.toolsAvailable);
+
+  const [question, setQuestion] = useState("");
+  const [sending, setSending] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+  const [tools, setTools] = useState<{ model: string; ready: boolean } | null>(
+    null,
+  );
+
+  const view = useMemo(
+    () =>
+      coachChatView(
+        threadId ? messages.results : [],
+        threadId ? (turns ?? []) : [],
+        Boolean(approval),
+      ),
+    [threadId, messages.results, turns, approval],
+  );
+  const loading = sending || serverBusy === true || view.busy;
+  const active = ai?.active ?? null;
 
   useEffect(() => {
     anchor?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [anchor, bubbles, loading, streaming, pending]);
+  }, [anchor, view.bubbles, loading, approval]);
+
+  const activeModel = active ? `${active.provider}:${active.model}` : null;
 
   useEffect(() => {
-    if (!reattach.length) return;
-
+    if (!activeModel) return;
     let cancelled = false;
-    const settle = (id: string, patch: Partial<ChatBubble>) => {
-      setReattach((current) => current.filter((target) => target.id !== id));
-      setBubbles((current) =>
-        current.map((bubble) =>
-          bubble.id === id ? { ...bubble, ...patch } : bubble,
-        ),
-      );
-    };
-    const pollOne = async (target: ReattachTarget) => {
-      if (isStaleStream(target.createdAt)) {
-        settle(target.id, { status: "stopped" });
-        return;
-      }
-      try {
-        const res = await fetch(`/api/coach/message/${target.id}`);
-        if (cancelled) return;
-        if (res.status === 404) {
-          settle(target.id, { status: "stopped" });
-          return;
-        }
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          content: string;
-          status: CoachMessageStatus;
-          generated: boolean;
-          daySummary: DaySummary | null;
-          learned: string[] | null;
-        };
-        if (cancelled) return;
-        const patch: Partial<ChatBubble> = {
-          content: data.content,
-          status: data.status,
-          generated: data.generated,
-          daySummary: data.daySummary ?? undefined,
-          learned: data.learned ?? undefined,
-        };
-        if (data.status === "streaming") {
-          setBubbles((current) =>
-            current.map((bubble) =>
-              bubble.id === target.id ? { ...bubble, ...patch } : bubble,
-            ),
-          );
-        } else {
-          settle(target.id, patch);
-        }
-      } catch {
-        return;
-      }
-    };
-    const poll = () => {
-      for (const target of reattach) void pollOne(target);
-    };
-
-    const interval = setInterval(poll, REATTACH_POLL_MS);
-    poll();
-
+    checkTools({})
+      .then((ready) => {
+        if (!cancelled) setTools({ model: activeModel, ready });
+      })
+      .catch(() => {
+        if (!cancelled) setTools({ model: activeModel, ready: false });
+      });
     return () => {
       cancelled = true;
-      clearInterval(interval);
     };
-  }, [reattach]);
+  }, [activeModel, checkTools]);
 
-  const consume = useCallback(async (url: string, body: unknown) => {
-    setLoading(true);
-    setStatus(STATUS.thinking);
-    setStreaming("");
-    activeUrlRef.current = url;
-    pendingStopRef.current = false;
-
-    const abort = new AbortController();
-    setController(abort);
-    let answer = "";
-    let assistantId: string | null = null;
-    let startedAt = new Date();
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        signal: abort.signal,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (res.status === 413) {
-        const sent = (body as { question?: string }).question;
-        if (sent) {
-          setBubbles((current) => current.slice(0, -1));
-          setQuestion((current) => current || sent);
-        }
-        toast.error("That message is too long. Shorten it and ask again.");
-        return;
+  const submit = useCallback(
+    async (args: { question?: string; summary?: boolean }) => {
+      setSending(true);
+      try {
+        await sendTurn({
+          ...args,
+          analyticsConsent: cookieGrantsConsent(document.cookie),
+        });
+      } catch (error) {
+        if (args.question) setQuestion((current) => current || args.question!);
+        toast.error(convexErrorText(error, "Could not reach the coach"));
+      } finally {
+        setSending(false);
       }
-      if (!res.ok || !res.body) throw new Error("Coach unavailable");
-
-      let thoughts = "";
-      let generated = true;
-      let stopped = false;
-      let learned: string[] | undefined;
-      let undoable = false;
-      let daySummary: DaySummary | undefined;
-      let approval: PendingApproval | null = null;
-
-      for await (const event of readNdjson<CoachStreamEvent>(res.body)) {
-        if (event.type === "status") {
-          answer = "";
-          setStreaming("");
-          setStatus(STATUS[event.tool] ?? STATUS.thinking);
-        } else if (event.type === "started") {
-          assistantId = event.assistantId;
-          startedAt = new Date();
-          setStreamingExchange({ ids: event.ids });
-          if (pendingStopRef.current) {
-            pendingStopRef.current = false;
-            void fetch("/api/coach/stop", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ ids: event.ids }),
-            }).catch(() => {});
-          }
-        } else if (event.type === "rate_limited") {
-          const seconds = event.retryAfterMs
-            ? Math.ceil(event.retryAfterMs / 1000)
-            : null;
-          setStatus(
-            seconds
-              ? `Waiting for model quota (~${seconds}s)`
-              : "Waiting for model quota",
-          );
-        } else if (event.type === "question") {
-          setBubbles((current) => [
-            ...current,
-            localBubble("user", event.text),
-          ]);
-        } else if (event.type === "reasoning") {
-          thoughts += event.text;
-          setReasoning(thoughts);
-        } else if (event.type === "delta") {
-          answer += event.text;
-          setStatus(null);
-          setStreaming(answer);
-        } else if (event.type === "done") {
-          answer = event.text;
-          generated = event.generated;
-          daySummary = event.daySummary;
-          stopped = event.stopped ?? false;
-          learned = event.learned;
-          undoable = event.undoable ?? false;
-        } else if (event.type === "approval") {
-          approval = {
-            approvalId: event.approvalId,
-            previews: event.previews,
-            question: null,
-          };
-          if (event.logged) {
-            const chained = localBubble("assistant", event.logged);
-            setBubbles((current) => [
-              ...current,
-              { ...chained, generated: false, daySummary: event.daySummary },
-            ]);
-          }
-        } else {
-          throw new Error("Coach failed");
-        }
-      }
-
-      if (approval) {
-        setPending(approval);
-      } else {
-        const answered = localBubble("assistant", answer);
-        setBubbles((current) => [
-          ...current,
-          {
-            ...answered,
-            id: assistantId ?? answered.id,
-            generated,
-            status: stopped ? "stopped" : "done",
-            reasoning: thoughts.trim() || undefined,
-            daySummary,
-            learned,
-            undoable: undoable && Boolean(assistantId),
-          },
-        ]);
-      }
-    } catch (error) {
-      if ((error as Error).name === "AbortError") {
-        setBubbles((current) => [
-          ...current,
-          {
-            ...localBubble("assistant", INTERRUPTED_ANSWER),
-            generated: false,
-            status: "stopped",
-          },
-        ]);
-      } else if (assistantId) {
-        const id = assistantId;
-        setBubbles((current) => [
-          ...current,
-          {
-            ...localBubble("assistant", answer),
-            id,
-            status: "streaming",
-          },
-        ]);
-        setReattach((current) => [...current, { id, createdAt: startedAt }]);
-      } else {
-        toast.error("Could not reach the coach");
-      }
-    } finally {
-      activeUrlRef.current = null;
-      pendingStopRef.current = false;
-      setController(null);
-      setStreamingExchange(null);
-      setStreaming("");
-      setReasoning("");
-      setStatus(null);
-      setLoading(false);
-      router.refresh();
-    }
-  }, [router]);
+    },
+    [sendTurn],
+  );
 
   const ask = useCallback(
     async (text?: string) => {
       const asked = (text ?? question).trim();
       if (loading) return;
-      if (!asked && bubbles.length) return;
+      if (!asked && view.bubbles.length) return;
       setQuestion("");
-      setPending(null);
-      if (asked)
-        setBubbles((current) => [...current, localBubble("user", asked)]);
-      await consume("/api/coach", { question: asked || undefined });
+      await submit({ question: asked || undefined });
     },
-    [question, loading, bubbles.length, consume],
+    [question, loading, view.bubbles.length, submit],
   );
 
   const askSummary = useCallback(async () => {
     if (loading) return;
-    setPending(null);
-    await consume("/api/coach", { summary: true });
-  }, [loading, consume]);
+    await submit({ summary: true });
+  }, [loading, submit]);
 
   const decide = useCallback(
-    async (approved: boolean, itemId?: string) => {
-      if (!pending || loading) return;
-      const { approvalId } = pending;
-      setPending(null);
-      await consume("/api/coach/approve", { approvalId, approved, itemId });
+    async (approved: boolean) => {
+      if (!approval || sending) return;
+      setSending(true);
+      try {
+        await decideTurn({ approved });
+      } catch (error) {
+        toast.error(convexErrorText(error, "Could not save the decision"));
+      } finally {
+        setSending(false);
+      }
     },
-    [pending, loading, consume],
+    [approval, sending, decideTurn],
   );
 
-  function stop() {
-    if (streamingExchange) {
-      void fetch("/api/coach/stop", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: streamingExchange.ids }),
-      }).catch(() => {});
-      return;
-    }
-    if (activeUrlRef.current === "/api/coach") {
-      pendingStopRef.current = true;
-      return;
-    }
-    controller?.abort();
-  }
+  const stop = useCallback(() => {
+    void stopTurn({}).catch(() => toast.error("Could not stop the answer"));
+  }, [stopTurn]);
 
-  function setEffort(next: ReasoningEffort) {
-    const previous = effort;
-    setEffortState(next);
-    void updateReasoningEffortAction(next)
-      .then((result) => {
-        if (result.error) {
-          toast.error(result.error);
-          setEffortState(previous);
-        }
-      })
-      .catch(() => {
-        toast.error("Could not change the effort");
-        setEffortState(previous);
-      });
-  }
+  const setEffort = useCallback(
+    (next: ReasoningEffort) => {
+      if (!active) return;
+      void updateEffort({ provider: active.provider, effort: next }).catch(() =>
+        toast.error("Could not change the effort"),
+      );
+    },
+    [active, updateEffort],
+  );
 
-  function clear() {
-    setReattach([]);
-    setBubbles([]);
-    setPending(null);
+  const clear = useCallback(() => {
     setConfirmOpen(false);
-    void clearCoachChat().catch(() => toast.error("Could not clear the chat"));
-  }
-
-  const markUndone = useCallback((id: string, content: string) => {
-    setBubbles((current) =>
-      current.map((bubble) => (bubble.id === id ? { ...bubble, content, undoable: false } : bubble)),
-    );
-  }, []);
+    void clearChat({}).catch(() => toast.error("Could not clear the chat"));
+  }, [clearChat]);
 
   const editLastUserMessage = useCallback(() => {
-    const id = lastUserBubbleId(bubbles);
-    const target = bubbles.find((bubble) => bubble.id === id);
+    const target = view.bubbles.find((bubble) => bubble.id === view.lastUserId);
     if (target) setQuestion(target.content);
-  }, [bubbles]);
+  }, [view.bubbles, view.lastUserId]);
 
   return {
-    bubbles,
+    bubbles: view.bubbles,
     question,
     setQuestion,
     loading,
-    status,
-    streaming,
-    reasoning,
-    pending,
+    status: !loading ? null : view.busy ? view.status : THINKING_STATUS,
+    pending: approval ?? null,
     ask,
     askSummary,
     decide,
@@ -429,11 +165,16 @@ export function useCoachChat(
     setAnchor,
     confirmOpen,
     setConfirmOpen,
-    effort,
+    effort: active?.reasoningEffort ?? null,
     setEffort,
     clear,
-    lastUserId: lastUserBubbleId(bubbles),
+    lastUserId: view.lastUserId,
     editLastUserMessage,
-    markUndone,
+    hasAi: ai === undefined ? null : Boolean(active),
+    diningMode: status === undefined ? undefined : status.diningMode,
+    weekDays:
+      status && tools?.ready && tools.model === activeModel
+        ? status.weekDays
+        : null,
   };
 }

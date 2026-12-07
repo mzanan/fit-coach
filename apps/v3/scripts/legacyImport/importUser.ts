@@ -6,6 +6,7 @@ import type {
 } from "../../convex/legacyImport";
 import { toBatches, type RejectedRow } from "./batches";
 import { convexRows, type ConvexCall, type ConvexPage } from "./convexCli";
+import { CHAT_TABLE, importCoachChat } from "./importChat";
 import {
   mapAiEvent,
   mapBodyMeasurement,
@@ -39,7 +40,7 @@ const DELETE_BATCH = 200;
 const REPORT_DETAIL_LIMIT = 20;
 
 export interface TableResult {
-  table: ImportedTable;
+  table: ImportedTable | typeof CHAT_TABLE;
   rows: number;
   inserted: number;
   adopted: number;
@@ -451,6 +452,7 @@ export async function importUser(
     ctx.log(`${step.table}: ${result.rows} rows sent`);
   }
   results.push(await importWriteChanges(ctx));
+  results.push(await importCoachChat(ctx));
   const counters = await recount(ctx);
   printResults(ctx, results);
   ctx.log(

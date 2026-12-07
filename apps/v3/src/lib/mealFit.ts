@@ -83,10 +83,15 @@ export interface RotationFilter {
   deliveryOnly?: boolean;
 }
 
-export function filterRotation(
-  items: CatalogItem[],
+export type RotationItem = Pick<
+  CatalogItem,
+  "closed_weekdays" | "dinner_only" | "company" | "delivery"
+>;
+
+export function filterRotation<T extends RotationItem>(
+  items: T[],
   filter: RotationFilter,
-): CatalogItem[] {
+): T[] {
   return items.filter((item) => {
     if (parseClosedWeekdays(item.closed_weekdays).includes(filter.weekday)) return false;
     if (item.dinner_only && filter.category !== "dinner") return false;

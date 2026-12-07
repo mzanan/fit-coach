@@ -5,18 +5,17 @@ import {
   FileText,
   MessageCircle,
   ScanLine,
-  Sparkles,
   Target,
   User,
   UtensilsCrossed,
 } from "lucide-react";
 
+import { AiModelRow } from "@/components/settings/AiModelRow";
 import { AnalyticsConsentRow } from "@/components/settings/AnalyticsConsentRow";
 import { PushSubscribeRow } from "@/components/settings/PushSubscribeRow";
 import { SignOutButton } from "@/components/settings/SignOutButton";
 import { ListGroup, ListRow } from "@/components/ui/ListRow";
 import { Page } from "@/components/ui/Page";
-import { getAiSettings } from "@/lib/ai/aiCredentials";
 import { getLatestScanTakenAt } from "@/lib/data/bodyScans";
 import { ensureProfile } from "@/lib/profile";
 import { requireUser } from "@/lib/session";
@@ -29,10 +28,9 @@ function timezoneCity(timezone: string): string {
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const [profile, latestScan, ai] = await Promise.all([
+  const [profile, latestScan] = await Promise.all([
     ensureProfile(user.id),
     getLatestScanTakenAt(user.id),
-    getAiSettings(user.id),
   ]);
 
   const targets = targetsOf(profile);
@@ -49,7 +47,9 @@ export default async function SettingsPage() {
           href="/settings/targets"
           icon={Target}
           label="Macro targets"
-          value={targets ? `${Math.round(targets.calories_target)} kcal` : "Not set"}
+          value={
+            targets ? `${Math.round(targets.calories_target)} kcal` : "Not set"
+          }
         />
         <ListRow
           href="/settings/profile"
@@ -61,12 +61,7 @@ export default async function SettingsPage() {
       </ListGroup>
 
       <ListGroup label="Coach" enterIndex={2}>
-        <ListRow
-          href="/settings/ai"
-          icon={Sparkles}
-          label="AI model"
-          value={ai ? ai.model.split("/").pop() : "Not configured"}
-        />
+        <AiModelRow />
         <ListRow
           href="/settings/coach"
           icon={MessageCircle}

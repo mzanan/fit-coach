@@ -5,7 +5,6 @@ import { AppHeader } from "@/components/shell/AppHeader";
 import { NavBar } from "@/components/shell/NavBar";
 import { RailShell } from "@/components/shell/RailShell";
 import { SideNav } from "@/components/shell/SideNav";
-import { getAiSettings } from "@/lib/ai/aiCredentials";
 import { RAIL_COOKIE, isRailCollapsed } from "@/lib/railCookie";
 import { requireUser } from "@/lib/session";
 
@@ -15,7 +14,6 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
-  const activeModel = await getAiSettings(user.id);
   const railCollapsed = isRailCollapsed(
     (await cookies()).get(RAIL_COOKIE)?.value,
   );
@@ -32,7 +30,7 @@ export default async function AppLayout({
       <RailShell initialCollapsed={railCollapsed}>
         <SideNav />
         <div className="flex w-full min-w-0 flex-1 flex-col">
-          <AppHeader activeModel={activeModel} />
+          <AppHeader />
           <main
             id="main"
             className="scroll-slim min-h-0 flex-1 overflow-y-auto pt-2 pb-6 md:pt-gutter md:pb-gutter"

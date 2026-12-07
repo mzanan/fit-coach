@@ -1,5 +1,10 @@
 import type { Profile } from "@/lib/db/schema";
 
+export type CoachProfileText = Pick<
+  Profile,
+  "dining_mode" | "coach_rules" | "summary_rules"
+>;
+
 export const MEMORY_PROTOCOL = `IMPORTANT: ALWAYS VIEW YOUR MEMORY DIRECTORY BEFORE DOING ANYTHING ELSE.
 MEMORY PROTOCOL:
 1. Use the \`view\` command of your \`memory\` tool to read the files that matter for this message before you answer.
@@ -43,14 +48,14 @@ const DINING_RULES: Record<string, string> = {
     "\n\nStanding rule, asked once and kept until the user changes it: the user can cook at home as well as order from the catalog. Home-cooked suggestions are allowed, but mark their macros as estimates and offer to save them to the catalog.",
 };
 
-export function diningRule(profile: Profile): string {
+export function diningRule(profile: CoachProfileText): string {
   return (
     DINING_RULES[profile.dining_mode ?? ""] ??
     "\n\nYou do not know whether this user cooks at home or only orders delivery, so suggest only catalog items and do not assume they have a kitchen."
   );
 }
 
-export function coachingRules(profile: Profile): string {
+export function coachingRules(profile: CoachProfileText): string {
   const own = profile.coach_rules?.trim();
   return own
     ? `\n\nCoaching rules the user wrote for you. They are the method you coach by, and they win over any general advice you would otherwise give:\n\n${own}`
@@ -59,7 +64,7 @@ export function coachingRules(profile: Profile): string {
 
 const DEFAULT_SUMMARY_FOCUS = `\n\nWhen the user asks for a weekly or progress summary, cover two things: how the week so far went on diet and training (adherence, what worked, what to fix), and overall progress since the user started, using get_progress_overview to compare their InBody scans and how long they have been logging rather than only the last few days.`;
 
-export function summaryRules(profile: Profile): string {
+export function summaryRules(profile: CoachProfileText): string {
   const own = profile.summary_rules?.trim();
   return own
     ? `\n\nWhat the user wants in their weekly/progress summary. This is what they asked for, follow it over the default shape below, but still call get_progress_overview for anything about long-term progress:\n\n${own}`

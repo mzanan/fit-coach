@@ -55,31 +55,36 @@ async function daysWithMeals(
   return days.filter((day) => isLive(day) && day.mealCount > 0).length;
 }
 
+export async function progressOverviewOf(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  args: { today: string },
+) {
+  const today = parseInput(dayString, args.today);
+  const [scans, firstDay, activeDays, fatigue, latestWaist, latestWeight] =
+    await Promise.all([
+      recentScanDocs(ctx, userId, PROGRESS_SCAN_LIMIT),
+      firstLoggedDay(ctx, userId),
+      daysWithMeals(ctx, userId),
+      fatigueAverageSince(
+        ctx,
+        userId,
+        shiftDay(today, -(PROGRESS_FATIGUE_WINDOW_DAYS - 1)),
+      ),
+      latestMeasurement(ctx, userId, "waist"),
+      latestMeasurement(ctx, userId, "weight"),
+    ]);
+  return {
+    firstLoggedDay: firstDay,
+    daysWithMealsLogged: activeDays,
+    fatigue,
+    latestWaist,
+    latestWeight,
+    scans,
+  };
+}
+
 export const overview = userQuery({
   args: { today: v.string() },
-  handler: async (ctx, args) => {
-    const today = parseInput(dayString, args.today);
-    const userId = ctx.user._id;
-    const [scans, firstDay, activeDays, fatigue, latestWaist, latestWeight] =
-      await Promise.all([
-        recentScanDocs(ctx, userId, PROGRESS_SCAN_LIMIT),
-        firstLoggedDay(ctx, userId),
-        daysWithMeals(ctx, userId),
-        fatigueAverageSince(
-          ctx,
-          userId,
-          shiftDay(today, -(PROGRESS_FATIGUE_WINDOW_DAYS - 1)),
-        ),
-        latestMeasurement(ctx, userId, "waist"),
-        latestMeasurement(ctx, userId, "weight"),
-      ]);
-    return {
-      firstLoggedDay: firstDay,
-      daysWithMealsLogged: activeDays,
-      fatigue,
-      latestWaist,
-      latestWeight,
-      scans,
-    };
-  },
+  handler: async (ctx, args) => progressOverviewOf(ctx, ctx.user._id, args),
 });

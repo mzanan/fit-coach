@@ -1,12 +1,15 @@
 "use client";
 
+import { api } from "@convex/_generated/api";
+import { useMutation } from "convex/react";
+
 import { Button } from "@/components/ui/Button";
 import { Surface } from "@/components/ui/Surface";
-import { updateDiningMode } from "@/lib/actions/profile";
 import { useAction } from "@/hooks/useAction";
 
 export function DiningModeAsk() {
   const { pending, run } = useAction();
+  const updateDiningMode = useMutation(api.profile.updateDiningMode);
 
   function answer(mode: "delivery" | "cooks") {
     run(() => updateDiningMode({ mode }), {
