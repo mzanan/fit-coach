@@ -13,7 +13,8 @@ import {
   type ParityRow,
   type ParitySnapshot,
 } from "./paritySnapshot";
-import { SOURCES, type LegacyReader } from "./reader";
+import type { LegacyReader } from "./reader";
+import { SOURCES } from "./sources";
 import { IMPORTED_TABLES } from "./tables";
 import type { UserPair } from "./users";
 

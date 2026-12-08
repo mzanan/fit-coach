@@ -3,7 +3,8 @@ import { toBatches } from "./batches";
 import { exchangeKey, mapCoachHistory } from "./chatMappers";
 import type { ConvexCall, ConvexPage } from "./convexCli";
 import type { ImportContext, TableResult } from "./importUser";
-import { SOURCES, type LegacyReader } from "./reader";
+import type { LegacyReader } from "./reader";
+import { SOURCES } from "./sources";
 
 export const CHAT_TABLE = "coachMessages";
 export const CHAT_BATCH_MAX_EXCHANGES = 25;

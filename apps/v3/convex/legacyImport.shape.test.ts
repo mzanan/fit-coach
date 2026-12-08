@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveRelation } from "../scripts/legacyImport/legacyShape";
-import { SOURCES } from "../scripts/legacyImport/reader";
+import { SOURCES } from "../scripts/legacyImport/sources";
 
 function shape(tables: Record<string, readonly string[]>) {
   return new Map(
