@@ -29,11 +29,7 @@ async function neonSnapshot(
 ): Promise<ParitySnapshot> {
   const counts: Record<string, number> = {};
   for (const table of IMPORTED_TABLES) {
-    const [row] = await reader.query<{ n: number }>(
-      `SELECT count(*)::int AS "n" FROM "${SOURCES[table].table}" WHERE "user_id" = $1`,
-      [userId],
-    );
-    counts[table] = row.n;
+    counts[table] = await reader.count(SOURCES[table], userId);
   }
   const [children] = await reader.query<{
     components: number;
@@ -70,14 +66,7 @@ async function neonSnapshot(
     WHERE w."user_id" = $1 GROUP BY w."id"`,
     [userId],
   );
-  const memory = await reader.query<{
-    id: string;
-    path: string;
-    content: string;
-  }>(
-    `SELECT "id", "path", "content" FROM "memory_files" WHERE "user_id" = $1`,
-    [userId],
-  );
+  const memory = await reader.all(SOURCES.memoryFiles, userId);
   return {
     counts,
     macrosByDay: new Map(days.map(({ day, ...macros }) => [day, macros])),

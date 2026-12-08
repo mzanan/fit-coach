@@ -1,4 +1,10 @@
 import { Client } from "pg";
+import {
+  type LegacyColumns,
+  quote,
+  type Relation,
+  resolveRelation,
+} from "./legacyShape";
 import type {
   AiEventRow,
   BodyMeasurementRow,
@@ -383,16 +389,16 @@ export const SOURCES = {
   ),
 };
 
-function quote(identifier: string): string {
-  return `"${identifier.replaceAll('"', '""')}"`;
-}
-
-function selectFrom(spec: SourceTable<unknown>, where: string): string {
-  return `SELECT ${spec.columns.map(quote).join(", ")} FROM ${quote(spec.table)} WHERE ${where}`;
+function selectFrom(
+  relation: Extract<Relation, { kind: "table" }>,
+  where: string,
+): string {
+  return `SELECT ${relation.columns.join(", ")} FROM ${relation.sql} WHERE ${where}`;
 }
 
 export interface LegacyReader {
   findUser(email: string): Promise<LegacyUserRow[]>;
+  scope(userId: string): Promise<void>;
   all<Row>(spec: SourceTable<Row>, userId: string): Promise<Row[]>;
   pages<Row>(
     spec: SourceTable<Row>,
@@ -400,14 +406,38 @@ export interface LegacyReader {
     pageSize: number,
   ): AsyncGenerator<Row[]>;
   ids(spec: SourceTable<unknown>, userId: string): Promise<string[]>;
+  count(spec: SourceTable<unknown>, userId: string): Promise<number>;
   query<Row>(text: string, values: unknown[]): Promise<Row[]>;
   close(): Promise<void>;
+}
+
+async function readLegacyColumns(client: Client): Promise<LegacyColumns> {
+  const { rows } = await client.query<{ table: string; column: string }>(
+    `SELECT "table_name" AS "table", "column_name" AS "column"
+    FROM information_schema.columns WHERE "table_schema" = 'public'`,
+  );
+  const columns = new Map<string, Set<string>>();
+  for (const { table, column } of rows) {
+    const set = columns.get(table) ?? new Set<string>();
+    set.add(column);
+    columns.set(table, set);
+  }
+  return columns;
 }
 
 export async function openLegacyReader(url: string): Promise<LegacyReader> {
   const client = new Client({ connectionString: url });
   await client.connect();
   await client.query("SET default_transaction_read_only = on");
+  const legacy = await readLegacyColumns(client);
+  const relations = new Map(
+    Object.values(SOURCES).map((spec) => [
+      spec.table,
+      resolveRelation(spec, legacy),
+    ]),
+  );
+  const relationOf = (spec: SourceTable<unknown>) =>
+    relations.get(spec.table) ?? resolveRelation(spec, legacy);
   const query = async <Row>(text: string, values: unknown[]) =>
     (await client.query(text, values)).rows as Row[];
   return {
@@ -416,9 +446,16 @@ export async function openLegacyReader(url: string): Promise<LegacyReader> {
         `SELECT "id", "email" FROM "user" WHERE lower("email") = lower($1)`,
         [email.trim()],
       ),
-    all<Row>(spec: SourceTable<Row>, userId: string) {
+    async scope(userId) {
+      await client.query(`SELECT set_config('app.user_id', $1, false)`, [
+        userId,
+      ]);
+    },
+    async all<Row>(spec: SourceTable<Row>, userId: string) {
+      const relation = relationOf(spec);
+      if (relation.kind === "empty") return [];
       return query<Row>(
-        `${selectFrom(spec, `"user_id" = $1`)} ORDER BY ${quote(spec.orderBy)}`,
+        `${selectFrom(relation, `"user_id" = $1`)} ORDER BY ${quote(spec.orderBy)}`,
         [userId],
       );
     },
@@ -427,12 +464,14 @@ export async function openLegacyReader(url: string): Promise<LegacyReader> {
       userId: string,
       pageSize: number,
     ) {
+      const relation = relationOf(spec);
+      if (relation.kind === "empty") return;
       let cursor: string | null = null;
       for (;;) {
         const where: string =
           cursor === null ? `"user_id" = $1` : `"user_id" = $1 AND "id" > $3`;
         const rows: Row[] = await query<Row>(
-          `${selectFrom(spec, where)} ORDER BY "id" LIMIT $2`,
+          `${selectFrom(relation, where)} ORDER BY "id" LIMIT $2`,
           cursor === null ? [userId, pageSize] : [userId, pageSize, cursor],
         );
         if (!rows.length) return;
@@ -441,13 +480,24 @@ export async function openLegacyReader(url: string): Promise<LegacyReader> {
         cursor = String((rows[rows.length - 1] as { id?: unknown }).id);
       }
     },
-    ids: async (spec, userId) =>
-      (
-        await query<{ id: string }>(
-          `SELECT "id"::text AS "id" FROM ${quote(spec.table)} WHERE "user_id" = $1`,
-          [userId],
-        )
-      ).map((row) => row.id),
+    async ids(spec, userId) {
+      const relation = relationOf(spec);
+      if (relation.kind === "empty") return [];
+      const rows = await query<{ id: string }>(
+        `SELECT "id"::text AS "id" FROM ${relation.sql} WHERE "user_id" = $1`,
+        [userId],
+      );
+      return rows.map((row) => row.id);
+    },
+    async count(spec, userId) {
+      const relation = relationOf(spec);
+      if (relation.kind === "empty") return 0;
+      const [row] = await query<{ n: number }>(
+        `SELECT count(*)::int AS "n" FROM ${relation.sql} WHERE "user_id" = $1`,
+        [userId],
+      );
+      return row.n;
+    },
     query,
     close: () => client.end(),
   };

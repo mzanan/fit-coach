@@ -15,7 +15,7 @@ Run from `apps/v3`, or from the repo root with `pnpm --filter @fit-coach/v3 <scr
 - `pnpm dev:convex` (local anonymous Convex deployment on 127.0.0.1:3210, pushes functions on save), `pnpm dev` (port 3042), `pnpm build`, `pnpm lint`, `pnpm format`
 - `pnpm test` (vitest unit specs, then the Convex suite `pnpm test:convex`)
 - `npx convex run exerciseCatalog:seed` once per deployment (add `--prod` for production): seeds the exercise catalog that workout search reads
-- `pnpm legacy import|parity <email> [--prod] [--prune]`: copies one user's rows from the old Neon database (`LEGACY_DATABASE_URL`) into Convex, re-runnable by legacy id
+- `pnpm legacy import|parity <email> [--prod] [--prune]`: copies one user's rows from the old Neon database (`LEGACY_DATABASE_URL`) into Convex, re-runnable by legacy id; reads a v1 or v2 schema (`scripts/legacyImport/legacyShape.ts`: on v1, memory files are built from `user_facts` and `catalog_aliases` is empty) in a read-only session scoped to that user for row-level security
 
 ## Structure
 
