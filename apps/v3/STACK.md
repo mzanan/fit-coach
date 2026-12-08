@@ -1,6 +1,6 @@
 # v3 stack
 
-Baseline for comparing coach variants. Verified against the code on 2026-12-07.
+Baseline for comparing coach variants. Verified against the code on 2026-12-08.
 
 ## App
 
@@ -40,6 +40,7 @@ Baseline for comparing coach variants. Verified against the code on 2026-12-07.
 | Catalog search | No vectors; the model translates and searches the English catalog itself |
 | Vision | Gemini (`gemini-3.6-flash`) on a system key in a Convex action, InBody scans only; no meal photo logging |
 | Durable jobs | Convex scheduler: a worker per uploaded file for the markdown import; Convex crons for maintenance and stuck coach turns |
+| Coach queue (lab) | Per turn, Convex scheduler (default) or a Valkey Stream: Node worker in `worker/` on `@valkey/valkey-glide` 2.6.0, outbox row relayed over a Convex subscription, consumer group with heartbeat, `XAUTOCLAIM` after 20 s idle, dead-letter stream after 3 deliveries, tool-call journal for repeat-safe writes |
 
 ## Integrations
 
@@ -52,6 +53,7 @@ Baseline for comparing coach variants. Verified against the code on 2026-12-07.
 | Piece | Technology |
 | --- | --- |
 | Hosting | Vercel, region `sin1`, Root Directory `apps/v3`; a Convex deployment for data and server functions |
+| Queue (lab) | Valkey 9.2 in local Docker (`infra/valkey/compose.yaml`, AOF everysec, noeviction) plus the always-on worker process; no hosted Valkey or worker yet |
 | Cron | Convex crons: daily maintenance at 20:00 UTC, stuck coach turn recovery every minute |
 | Secrets | Infisical folder `/fit-coach` (dev, prod); runtime values in Vercel env (Next) and Convex env (server functions) |
 | Monorepo | pnpm 10 workspace + Turborepo 2 (strict env mode) |
