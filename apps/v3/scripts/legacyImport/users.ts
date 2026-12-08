@@ -22,6 +22,7 @@ export async function resolveUsers(
         : `No Neon user has the email ${email}.`,
     );
   }
+  reader.scope(legacy[0].id);
   const { userIds } = await call<{ userIds: Id<"users">[] }>("findUser", {
     email,
   });
