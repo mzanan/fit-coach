@@ -8,11 +8,10 @@ import {
   COACH_TURN_STALE_MS,
   COACH_TURN_WINDOW_MS,
 } from "@/lib/ai/limits";
-import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { coachAgent } from "./coachAgent";
 import { latestTurns, messagesAtOrder } from "./coachMessages";
+import { chooseReplyQueue, replyQueueOf } from "./replyQueue";
 
 export const COACH_BUSY =
   "The coach is still answering. Wait for the answer or stop it first.";
@@ -37,15 +36,22 @@ export async function openTurn(
   );
 }
 
-export async function pendingApprovals(
+export async function latestThreadTurn(
   ctx: QueryCtx,
   threadId: string,
-): Promise<PendingApprovalCall[]> {
-  const latest = await ctx.db
+): Promise<Doc<"coachTurns"> | null> {
+  return await ctx.db
     .query("coachTurns")
     .withIndex("by_thread_order", (q) => q.eq("threadId", threadId))
     .order("desc")
     .first();
+}
+
+export async function pendingApprovals(
+  ctx: QueryCtx,
+  threadId: string,
+): Promise<PendingApprovalCall[]> {
+  const latest = await latestThreadTurn(ctx, threadId);
   if (!latest || latest.endedAt !== undefined || latest.order === undefined) {
     return [];
   }
@@ -98,6 +104,7 @@ export async function insertTurn(
     userId,
     threadId,
     startedAt: Date.now(),
+    queue: await chooseReplyQueue(ctx, userId),
     ...flags,
   });
 }
@@ -109,15 +116,11 @@ export async function promptTurn(
 ): Promise<string> {
   const turn = await ctx.db.get("coachTurns", turnId);
   if (!turn) throw new ConvexError("The coach turn is gone");
-  const { messageId, message } = await coachAgent.saveMessage(ctx, {
-    threadId: turn.threadId,
-    userId: turn.userId,
+  const { messageId, order } = await replyQueueOf(turn).start(
+    ctx,
+    turn,
     prompt,
-    generate: internal.coach.respond.respond,
-  });
-  await ctx.db.patch("coachTurns", turnId, {
-    runId: messageId,
-    order: message.order,
-  });
+  );
+  await ctx.db.patch("coachTurns", turnId, { runId: messageId, order });
   return messageId;
 }

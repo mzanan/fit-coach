@@ -16,8 +16,14 @@
         "CLERK_SECRET_KEY",
         "NEXT_PUBLIC_CLERK_*",
         "NEXT_PUBLIC_CONVEX_*",
-        "CONVEX_*"
+        "CONVEX_*",
+        "WORKER_KEY",
+        "COACH_QUEUE",
+        "VALKEY_*"
       ]
+    },
+    "test": {
+      "env": ["$TURBO_EXTENDS$", "WORKER_KEY"]
     }
   }
 }

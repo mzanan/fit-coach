@@ -52,9 +52,30 @@ async function insertFor(
       table === "uploads"
         ? await ctx.storage.store(new Blob(["upload"]))
         : undefined;
+    const needsJob = table === "coachLive" || table === "coachCalls";
+    const needsTurn = table === "coachJobs" || needsJob;
+    const turnId = needsTurn
+      ? ((await db.insert(
+          "coachTurns",
+          ownedFixtures.coachTurns({ userId }),
+        )) as Id<"coachTurns">)
+      : undefined;
+    const jobId = needsJob
+        ? ((await db.insert(
+            "coachJobs",
+            ownedFixtures.coachJobs({ userId, turnId }),
+          )) as Id<"coachJobs">)
+        : undefined;
     return await db.insert(
       table,
-      ownedFixtures[table]({ userId, itemId, runId, storageId }),
+      ownedFixtures[table]({
+        userId,
+        itemId,
+        runId,
+        storageId,
+        turnId,
+        jobId,
+      }),
     );
   });
 }

@@ -8,6 +8,8 @@ const app = defineApp({
     POSTHOG_PROJECT_TOKEN: v.optional(v.string()),
     INTEGRATIONS_ENC_KEY: v.optional(v.string()),
     INTEGRATIONS_ENC_KEY_OLD: v.optional(v.string()),
+    COACH_QUEUE: v.optional(v.string()),
+    WORKER_KEY: v.optional(v.string()),
   },
 });
 

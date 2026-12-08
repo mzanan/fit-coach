@@ -14,6 +14,7 @@ import {
 } from "@/lib/ai/limits";
 import { SUMMARY_FALLBACK_ASK } from "@/lib/ai/coachSideCalls";
 import { closeDayInput, setTargetsInput } from "@/lib/ai/coachToolSpecs";
+import type { CoachLiveView } from "@/lib/coachLive";
 import type { CoachApprovalView, CoachTurnView } from "@/lib/coachTurnView";
 import { CLOSE_DAY_TOOL, SET_TARGETS_TOOL } from "@/lib/constants";
 import { daysSinceMonday } from "@/lib/dates";
@@ -28,6 +29,7 @@ import { latestTurns, messagesAtOrder } from "../model/coachMessages";
 import {
   assertCanSend,
   insertTurn,
+  latestThreadTurn,
   OPEN_TURN_LOOKBACK,
   openTurn,
   pendingApprovals,
@@ -41,6 +43,11 @@ import {
 } from "../model/coachThreads";
 import { findDay } from "../model/days";
 import { getProfile } from "../model/profiles";
+import {
+  clearReplyQueues,
+  replyQueueOf,
+  endDeadQueueJobs,
+} from "../model/replyQueue";
 import type { UndoResult } from "../model/undo";
 import { undoCoachRun } from "../undo";
 
@@ -79,6 +86,7 @@ async function stopTurn(
       outcome,
     });
   }
+  await replyQueueOf(turn).stop(ctx, turn);
 }
 
 export const thread = userQuery({
@@ -124,6 +132,25 @@ export const messages = userQuery({
       streamArgs,
     });
     return { ...paginated, streams };
+  },
+});
+
+export const live = userQuery({
+  args: { threadId: v.string() },
+  handler: async (ctx, { threadId }): Promise<CoachLiveView[]> => {
+    await ownThread(ctx, ctx.user._id, threadId);
+    const rows = await ctx.db
+      .query("coachLive")
+      .withIndex("by_thread", (q) => q.eq("threadId", threadId))
+      .collect();
+    const views: CoachLiveView[] = [];
+    for (const row of rows) {
+      if (row.userId !== ctx.user._id) continue;
+      const turn = await ctx.db.get("coachTurns", row.turnId);
+      if (turn?.order === undefined) continue;
+      views.push({ id: row._id, order: turn.order, text: row.text });
+    }
+    return views;
   },
 });
 
@@ -267,17 +294,15 @@ export const decide = userMutation({
   handler: async (ctx, { approved }) => {
     const threadId = await currentThreadId(ctx, ctx.user._id);
     const calls = threadId ? await pendingApprovals(ctx, threadId) : [];
-    if (!threadId || !calls.length) {
+    const turn = threadId ? await latestThreadTurn(ctx, threadId) : null;
+    if (!turn || !calls.length) {
       throw new ConvexError("Nothing is waiting for a decision");
     }
-    await coachAgent.respondToToolCallApprovals(ctx, {
-      threadId,
-      decisions: calls.map((call) => ({
-        approvalId: call.approvalId,
-        approved,
-      })),
-      generate: internal.coach.respond.respond,
-    });
+    await replyQueueOf(turn).continueAfterApproval(
+      ctx,
+      turn,
+      calls.map((call) => ({ approvalId: call.approvalId, approved })),
+    );
   },
 });
 
@@ -308,11 +333,15 @@ export const recoverStuck = internalSystemMutation({
       if ((await pendingApprovals(ctx, turn.threadId)).length) continue;
       const running =
         turn.runId !== undefined &&
-        (await coachAgent.retryGeneration(ctx, {
-          threadId: turn.threadId,
-          promptMessageId: turn.runId,
-        }));
+        (await replyQueueOf(turn).recover(ctx, turn));
       if (!running) await stopTurn(ctx, turn, "failed");
+    }
+    for (const turn of await endDeadQueueJobs(ctx, now)) {
+      const current = await ctx.db.get("coachTurns", turn._id);
+      if (!current || current.endedAt !== undefined) continue;
+      if ((await pendingApprovals(ctx, current.threadId)).length) continue;
+      if (await replyQueueOf(current).recover(ctx, current)) continue;
+      await stopTurn(ctx, current, "failed");
     }
   },
 });
@@ -327,10 +356,7 @@ export const retry = userMutation({
       outcome: undefined,
       failure: undefined,
     });
-    const running = await coachAgent.retryGeneration(ctx, {
-      threadId: latest.threadId,
-      promptMessageId: latest.runId,
-    });
+    const running = await replyQueueOf(latest).retry(ctx, latest);
     if (!running) {
       await ctx.db.patch("coachTurns", latest._id, {
         endedAt: Date.now(),
@@ -348,6 +374,7 @@ export const clear = userMutation({
     const open = await openTurn(ctx, userId);
     if (open) await stopTurn(ctx, open);
     await deleteUserThreads(ctx, userId);
+    await clearReplyQueues(ctx, userId);
     for (const turn of await ctx.db
       .query("coachTurns")
       .withIndex("by_user_started", (q) => q.eq("userId", userId))

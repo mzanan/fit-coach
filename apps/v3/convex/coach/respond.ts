@@ -1,16 +1,6 @@
 import { v } from "convex/values";
 import { coachInstructions } from "@/lib/ai/coachInstructions";
-import {
-  deterministicSnapshotReply,
-  NO_TOOLS_REPLY,
-} from "@/lib/ai/coachReplyText";
-import {
-  detectReplyLanguage,
-  SUMMARY_FALLBACK_ASK,
-  summaryQuestion,
-} from "@/lib/ai/coachSideCalls";
-import { TURN_LIMIT_TEXT } from "@/lib/ai/limits";
-import { canWriteMealsWith, toolsRoutingWith } from "@/lib/ai/modelCatalog";
+import { SUMMARY_FALLBACK_ASK, summaryQuestion } from "@/lib/ai/coachSideCalls";
 import {
   coachMaxOutputTokens,
   gatewayReasoning,
@@ -19,25 +9,15 @@ import {
 } from "@/lib/ai/models";
 import { staticReplyModel } from "@/lib/ai/staticReplyModel";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import { internalSystemAction } from "../functions";
 import { aiCallTelemetry, flushAiTelemetry } from "../model/aiTelemetry";
-import { catalogSources } from "../model/catalogSources";
 import { coachAgent } from "../model/coachAgent";
+import { planCoachTurn } from "../model/coachPlan";
 import { coachTools } from "../model/coachTools";
 import { loadModelRef } from "../model/modelRef";
 import type { TurnContext } from "./reads";
 import type { PromptTurn } from "./turns";
-
-async function staticTurn(
-  ctx: ActionCtx,
-  turnId: Id<"coachTurns">,
-  text: string,
-) {
-  await ctx.runMutation(internal.coach.turns.markRuleBased, { turnId });
-  return { model: staticReplyModel(text), tools: {} };
-}
 
 type PrepareCall = NonNullable<
   NonNullable<Parameters<typeof coachAgent.generateAction>[0]>["prepareCall"]
@@ -56,51 +36,11 @@ const prepareCoachCall: PrepareCall = async (
     },
   );
   if (!turn) throw new Error("The coach turn has no record");
-  if (turn.limited) return await staticTurn(ctx, turn.turnId, TURN_LIMIT_TEXT);
-  const ref = await loadModelRef(ctx, turn.userId);
-  if (!ref) {
-    const lines: string[] = await ctx.runQuery(internal.coach.reads.snapshot, {
-      userId: turn.userId,
-    });
-    return await staticTurn(
-      ctx,
-      turn.turnId,
-      deterministicSnapshotReply(lines),
-    );
+  const plan = await planCoachTurn(ctx, turn);
+  if (plan.kind === "static") {
+    return { model: staticReplyModel(plan.text), tools: {} };
   }
-  const sources = catalogSources(ctx);
-  let toolPin: string[] | null | undefined;
-  try {
-    toolPin = await toolsRoutingWith(ref, sources);
-  } catch {
-    toolPin = undefined;
-  }
-  if (toolPin === null) {
-    await ctx.runMutation(internal.coach.turns.logEvent, {
-      userId: turn.userId,
-      kind: "tools_unavailable",
-      provider: ref.provider,
-      model: ref.model,
-    });
-    return await staticTurn(ctx, turn.turnId, NO_TOOLS_REPLY);
-  }
-  const distinctId = turn.analyticsConsent ? turn.userId : undefined;
-  const loadContext: Promise<TurnContext> = ctx.runQuery(
-    internal.coach.reads.turnContext,
-    { userId: turn.userId },
-  );
-  const [allowWrite, context, replyLanguage] = await Promise.all([
-    canWriteMealsWith(ref, sources),
-    loadContext,
-    turn.question
-      ? detectReplyLanguage(
-          ref,
-          turn.question,
-          turn.earlier,
-          aiCallTelemetry(distinctId, "coach-reply-language"),
-        )
-      : Promise.resolve(turn.chatLanguage?.trim() || null),
-  ]);
+  const { ref, toolPin, allowWrite, context, replyLanguage, distinctId } = plan;
   const flush = async () => {
     await flushAiTelemetry();
   };

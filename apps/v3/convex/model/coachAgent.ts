@@ -1,4 +1,9 @@
-import { Agent, stepCountIs, type OnSaveMessagesArgs } from "@convex-dev/agent";
+import {
+  Agent,
+  stepCountIs,
+  type ContextHandler,
+  type OnSaveMessagesArgs,
+} from "@convex-dev/agent";
 import { makeFunctionReference } from "convex/server";
 import { aiErrorReply } from "@/lib/ai/coachReplyText";
 import { trimCoachHistory } from "@/lib/ai/coachTurnParts";
@@ -16,16 +21,18 @@ const onSaveMessages = makeFunctionReference<
   ConstructorParameters<typeof Agent>[1]["onSaveMessages"]
 >;
 
+export const coachContextHandler: ContextHandler = async (_ctx, args) => [
+  ...trimCoachHistory(args.recent, args.inputPrompt[0]?.role !== "user"),
+  ...args.inputMessages,
+  ...args.inputPrompt,
+  ...args.existingResponses,
+];
+
 export const coachAgent: Agent = new Agent(components.agent, {
   name: "coach",
   languageModel: staticReplyModel(aiErrorReply()),
   stopWhen: stepCountIs(COACH_MAX_TOOL_STEPS),
   contextOptions: { recentMessages: COACH_RECENT_MESSAGES },
-  contextHandler: async (_ctx, args) => [
-    ...trimCoachHistory(args.recent, args.inputPrompt[0]?.role !== "user"),
-    ...args.inputMessages,
-    ...args.inputPrompt,
-    ...args.existingResponses,
-  ],
+  contextHandler: coachContextHandler,
   onSaveMessages,
 });
