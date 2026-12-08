@@ -398,7 +398,7 @@ function selectFrom(
 
 export interface LegacyReader {
   findUser(email: string): Promise<LegacyUserRow[]>;
-  scope(userId: string): Promise<void>;
+  scope(userId: string): void;
   all<Row>(spec: SourceTable<Row>, userId: string): Promise<Row[]>;
   pages<Row>(
     spec: SourceTable<Row>,
@@ -411,10 +411,13 @@ export interface LegacyReader {
   close(): Promise<void>;
 }
 
-async function readLegacyColumns(client: Client): Promise<LegacyColumns> {
-  const { rows } = await client.query<{ table: string; column: string }>(
+type Query = <Row>(text: string, values: unknown[]) => Promise<Row[]>;
+
+async function readLegacyColumns(query: Query): Promise<LegacyColumns> {
+  const rows = await query<{ table: string; column: string }>(
     `SELECT "table_name" AS "table", "column_name" AS "column"
     FROM information_schema.columns WHERE "table_schema" = 'public'`,
+    [],
   );
   const columns = new Map<string, Set<string>>();
   for (const { table, column } of rows) {
@@ -428,8 +431,24 @@ async function readLegacyColumns(client: Client): Promise<LegacyColumns> {
 export async function openLegacyReader(url: string): Promise<LegacyReader> {
   const client = new Client({ connectionString: url });
   await client.connect();
-  await client.query("SET default_transaction_read_only = on");
-  const legacy = await readLegacyColumns(client);
+  let scopedUserId: string | null = null;
+  const query: Query = async <Row>(text: string, values: unknown[]) => {
+    await client.query("BEGIN READ ONLY");
+    try {
+      if (scopedUserId !== null) {
+        await client.query(`SELECT set_config('app.user_id', $1, true)`, [
+          scopedUserId,
+        ]);
+      }
+      const { rows } = await client.query(text, values);
+      await client.query("COMMIT");
+      return rows as Row[];
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    }
+  };
+  const legacy = await readLegacyColumns(query);
   const relations = new Map(
     Object.values(SOURCES).map((spec) => [
       spec.table,
@@ -438,18 +457,14 @@ export async function openLegacyReader(url: string): Promise<LegacyReader> {
   );
   const relationOf = (spec: SourceTable<unknown>) =>
     relations.get(spec.table) ?? resolveRelation(spec, legacy);
-  const query = async <Row>(text: string, values: unknown[]) =>
-    (await client.query(text, values)).rows as Row[];
   return {
     findUser: (email) =>
       query<LegacyUserRow>(
         `SELECT "id", "email" FROM "user" WHERE lower("email") = lower($1)`,
         [email.trim()],
       ),
-    async scope(userId) {
-      await client.query(`SELECT set_config('app.user_id', $1, false)`, [
-        userId,
-      ]);
+    scope(userId) {
+      scopedUserId = userId;
     },
     async all<Row>(spec: SourceTable<Row>, userId: string) {
       const relation = relationOf(spec);
