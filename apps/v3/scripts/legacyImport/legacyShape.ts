@@ -1,4 +1,4 @@
-import type { SourceTable } from "./reader";
+import type { SourceTable } from "./sources";
 
 export type LegacyColumns = ReadonlyMap<string, ReadonlySet<string>>;
 

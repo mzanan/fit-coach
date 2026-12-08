@@ -31,7 +31,8 @@ import {
   mapWriteChange,
   type Mapped,
 } from "./mappers";
-import { SOURCES, type LegacyReader, type SourceTable } from "./reader";
+import type { LegacyReader } from "./reader";
+import { SOURCES, type SourceTable } from "./sources";
 import { LEGACY_KEYED_TABLES } from "./tables";
 import type { UserPair } from "./users";
 
