@@ -33,6 +33,25 @@ export const writeOp = v.union(
   v.literal("delete"),
 );
 
+export const replyQueue = v.union(v.literal("convex"), v.literal("valkey"));
+
+export const replyQueueSetting = v.union(
+  v.literal("convex"),
+  v.literal("valkey"),
+  v.literal("alternate"),
+);
+
+export const coachJobKind = v.union(v.literal("prompt"), v.literal("approval"));
+
+export const coachJobState = v.union(
+  v.literal("new"),
+  v.literal("queued"),
+  v.literal("claimed"),
+  v.literal("done"),
+  v.literal("failed"),
+  v.literal("cancelled"),
+);
+
 const catalogComponent = v.object({
   key: v.string(),
   name: v.string(),
@@ -67,6 +86,7 @@ export default defineSchema({
     name: v.string(),
     createdAt: v.number(),
     analyticsConsent: v.optional(v.boolean()),
+    coachQueue: v.optional(replyQueueSetting),
   })
     .index("by_token", ["tokenIdentifier"])
     .index("by_clerk_id", ["clerkId"])
@@ -514,11 +534,60 @@ export default defineSchema({
     ruleBased: v.optional(v.boolean()),
     failure: v.optional(v.string()),
     undoneAt: v.optional(v.number()),
+    queue: v.optional(replyQueue),
   })
     .index("by_user_started", ["userId", "startedAt"])
     .index("by_user_run", ["userId", "runId"])
     .index("by_thread_order", ["threadId", "order"])
     .index("by_ended_started", ["endedAt", "startedAt"]),
+
+  coachJobs: defineTable({
+    userId: v.id("users"),
+    turnId: v.id("coachTurns"),
+    threadId: v.string(),
+    kind: coachJobKind,
+    promptMessageId: v.string(),
+    state: coachJobState,
+    attempt: v.number(),
+    steps: v.optional(v.number()),
+    entryId: v.optional(v.string()),
+    createdAt: v.number(),
+    queuedAt: v.optional(v.number()),
+    claimedAt: v.optional(v.number()),
+    heartbeatAt: v.optional(v.number()),
+    firstTokenAt: v.optional(v.number()),
+    endedAt: v.optional(v.number()),
+    error: v.optional(v.string()),
+  })
+    .index("by_state_created", ["state", "createdAt"])
+    .index("by_turn", ["turnId"])
+    .index("by_user", ["userId"]),
+
+  coachLive: defineTable({
+    userId: v.id("users"),
+    jobId: v.id("coachJobs"),
+    turnId: v.id("coachTurns"),
+    threadId: v.string(),
+    text: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_job", ["jobId"])
+    .index("by_thread", ["threadId"])
+    .index("by_user", ["userId"]),
+
+  coachCalls: defineTable({
+    userId: v.id("users"),
+    jobId: v.id("coachJobs"),
+    stepIndex: v.number(),
+    toolCallId: v.string(),
+    toolName: v.string(),
+    inThread: v.optional(v.boolean()),
+    input: v.string(),
+    output: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_job_step_call", ["jobId", "stepIndex", "toolCallId"])
+    .index("by_user", ["userId"]),
 
   modelCatalogCache: defineTable({
     key: v.string(),

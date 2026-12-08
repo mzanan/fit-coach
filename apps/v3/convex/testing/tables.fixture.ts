@@ -7,6 +7,8 @@ export interface FixtureRefs {
   itemId?: Id<"catalogItems">;
   runId?: Id<"importRuns">;
   storageId?: Id<"_storage">;
+  turnId?: Id<"coachTurns">;
+  jobId?: Id<"coachJobs">;
 }
 
 function requireRun(runId: Id<"importRuns"> | undefined): Id<"importRuns"> {
@@ -24,6 +26,16 @@ function requireItem(
 function requireStorage(storageId: Id<"_storage"> | undefined): Id<"_storage"> {
   if (!storageId) throw new Error("An uploads fixture needs a storageId");
   return storageId;
+}
+
+function requireTurn(turnId: Id<"coachTurns"> | undefined): Id<"coachTurns"> {
+  if (!turnId) throw new Error("A coach job fixture needs a turnId");
+  return turnId;
+}
+
+function requireJob(jobId: Id<"coachJobs"> | undefined): Id<"coachJobs"> {
+  if (!jobId) throw new Error("A coachLive fixture needs a jobId");
+  return jobId;
 }
 
 type Fixtures = {
@@ -271,5 +283,33 @@ export const ownedFixtures: Fixtures = {
     runId: "run",
     startedAt: createdAt,
     analyticsConsent: false,
+  }),
+  coachJobs: ({ userId, turnId }) => ({
+    userId,
+    turnId: requireTurn(turnId),
+    threadId: "thread",
+    kind: "prompt",
+    promptMessageId: "run",
+    state: "new",
+    attempt: 0,
+    createdAt,
+  }),
+  coachLive: ({ userId, turnId, jobId }) => ({
+    userId,
+    jobId: requireJob(jobId),
+    turnId: requireTurn(turnId),
+    threadId: "thread",
+    text: "partial answer",
+    updatedAt: createdAt,
+  }),
+  coachCalls: ({ userId, jobId }) => ({
+    userId,
+    jobId: requireJob(jobId),
+    stepIndex: 0,
+    toolCallId: "call",
+    toolName: "log_meal",
+    input: "{}",
+    output: "{}",
+    createdAt,
   }),
 };

@@ -27,9 +27,9 @@ type WriteArgs = {
   input: unknown;
 };
 
-type WriteMutation = FunctionReference<"mutation", "internal", WriteArgs>;
+export type WriteMutation = FunctionReference<"mutation", "internal", WriteArgs>;
 
-const WRITE_MUTATIONS: Record<CoachWriteTool, WriteMutation> = {
+export const WRITE_MUTATIONS: Record<CoachWriteTool, WriteMutation> = {
   log_meal: internal.coach.writes.logMeal,
   log_estimated_meal: internal.coach.writes.logEstimatedMeal,
   update_meal: internal.coach.writes.updateMeal,

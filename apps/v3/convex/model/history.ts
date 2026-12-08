@@ -42,6 +42,9 @@ export const UNAUDITED_TABLES = [
   "writeReceipts",
   "writeChanges",
   "coachTurns",
+  "coachJobs",
+  "coachLive",
+  "coachCalls",
   "modelCatalogCache",
 ] as const satisfies readonly TableNames[];
 

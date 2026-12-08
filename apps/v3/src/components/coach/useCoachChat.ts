@@ -10,6 +10,7 @@ import { useAiSetup } from "@/hooks/useAiSetup";
 import type { ReasoningEffort } from "@/lib/ai/options";
 import { cookieGrantsConsent } from "@/lib/consentCookie";
 import { convexErrorText } from "@/lib/convexErrorText";
+import { withLiveMessages } from "@/lib/coachLive";
 import { coachChatView, THINKING_STATUS } from "@/lib/coachTurnView";
 import { useAccountReady } from "@/hooks/useAccountReady";
 
@@ -27,6 +28,7 @@ export function useCoachChat() {
     stream: true,
   });
   const turns = useQuery(api.coach.chat.turns, threadArgs);
+  const live = useQuery(api.coach.chat.live, threadArgs);
   const approval = useQuery(api.coach.chat.approval, threadArgs);
   const serverBusy = useQuery(api.coach.chat.busy, authed);
   const status = useQuery(api.coach.chat.status, authed);
@@ -49,11 +51,11 @@ export function useCoachChat() {
   const view = useMemo(
     () =>
       coachChatView(
-        threadId ? messages.results : [],
+        threadId ? withLiveMessages(messages.results, live ?? []) : [],
         threadId ? (turns ?? []) : [],
         Boolean(approval),
       ),
-    [threadId, messages.results, turns, approval],
+    [threadId, messages.results, live, turns, approval],
   );
   const loading = sending || serverBusy === true || view.busy;
   const active = ai?.active ?? null;

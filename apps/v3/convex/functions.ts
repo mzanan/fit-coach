@@ -16,6 +16,7 @@ import {
   query as rawQuery,
 } from "./_generated/server";
 import { withHistory } from "./model/history";
+import { assertWorkerKey } from "./model/workerAuth";
 import type { UserMutationCtx } from "./model/writeContext";
 import {
   getCurrentUser,
@@ -98,3 +99,25 @@ export const userAction = customAction(
     return { userId };
   }),
 );
+
+const workerKeyArgs = { workerKey: v.string() };
+
+function checkWorker(_ctx: unknown, { workerKey }: { workerKey: string }) {
+  assertWorkerKey(workerKey);
+  return { ctx: {}, args: {} };
+}
+
+export const workerQuery = customQuery(rawQuery, {
+  args: workerKeyArgs,
+  input: checkWorker,
+});
+
+export const workerMutation = customMutation(rawMutation, {
+  args: workerKeyArgs,
+  input: checkWorker,
+});
+
+export const workerAction = customAction(rawAction, {
+  args: workerKeyArgs,
+  input: checkWorker,
+});
