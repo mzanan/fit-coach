@@ -1,12 +1,7 @@
 import { v } from "convex/values";
-import { coachInstructions } from "@/lib/ai/coachInstructions";
 import { SUMMARY_FALLBACK_ASK, summaryQuestion } from "@/lib/ai/coachSideCalls";
-import {
-  coachMaxOutputTokens,
-  gatewayReasoning,
-  reasoningOptions,
-  resolveModel,
-} from "@/lib/ai/models";
+import { planInstructions } from "@/lib/ai/coachInstructions";
+import { coachModelCall } from "@/lib/ai/coachModelCall";
 import { staticReplyModel } from "@/lib/ai/staticReplyModel";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
@@ -40,27 +35,19 @@ const prepareCoachCall: PrepareCall = async (
   if (plan.kind === "static") {
     return { model: staticReplyModel(plan.text), tools: {} };
   }
-  const { ref, toolPin, allowWrite, context, replyLanguage, distinctId } = plan;
   const flush = async () => {
     await flushAiTelemetry();
   };
   return {
-    model: resolveModel(toolPin ? { ...ref, routeOnly: toolPin } : ref),
+    ...coachModelCall(plan.ref, plan.toolPin),
     tools: coachTools({
       userId: turn.userId,
       runId: turn.runId,
-      today: context.today,
-      allowWrite,
+      today: plan.context.today,
+      allowWrite: plan.allowWrite,
     }),
-    instructions: coachInstructions({
-      ...context,
-      allowWrite,
-      replyLanguage,
-    }),
-    providerOptions: reasoningOptions(ref),
-    reasoning: gatewayReasoning(ref),
-    maxOutputTokens: coachMaxOutputTokens(ref),
-    ...aiCallTelemetry(distinctId, "coach-turn"),
+    instructions: planInstructions(plan),
+    ...aiCallTelemetry(plan.distinctId, "coach-turn"),
     onEnd: flush,
     onError: flush,
     onAbort: flush,

@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 
 export const JSON_FIELD_MAX_BYTES = 256 * 1024;
 export const HISTORY_ROW_MAX_BYTES = 768 * 1024;
+export const STEP_MAX_BYTES = 768 * 1024;
 
 const encoder = new TextEncoder();
 

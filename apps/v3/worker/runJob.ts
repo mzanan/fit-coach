@@ -59,8 +59,12 @@ export function jobRunner(options: RunnerOptions) {
         { ...claim, jobId, signal: abort.signal },
         gateway,
       );
-      await gateway.complete(jobId, attempt, outcome, "done");
-      log("completed", { jobId, attempt, outcome });
+      const applied = await gateway.complete(jobId, attempt, outcome, "done");
+      log(applied === false ? "superseded" : "completed", {
+        jobId,
+        attempt,
+        outcome,
+      });
     } catch (error) {
       if (abort.signal.aborted) {
         log("cancelled", { jobId, attempt });

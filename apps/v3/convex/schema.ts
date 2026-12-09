@@ -1,5 +1,10 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import {
+  COACH_JOB_STATES,
+  REPLY_QUEUE_NAMES,
+  REPLY_QUEUE_SETTINGS,
+} from "@/lib/ai/replyQueue";
 
 const owned = {
   userId: v.id("users"),
@@ -33,23 +38,18 @@ export const writeOp = v.union(
   v.literal("delete"),
 );
 
-export const replyQueue = v.union(v.literal("convex"), v.literal("valkey"));
+export const replyQueue = v.union(
+  ...REPLY_QUEUE_NAMES.map((name) => v.literal(name)),
+);
 
 export const replyQueueSetting = v.union(
-  v.literal("convex"),
-  v.literal("valkey"),
-  v.literal("alternate"),
+  ...REPLY_QUEUE_SETTINGS.map((setting) => v.literal(setting)),
 );
 
 export const coachJobKind = v.union(v.literal("prompt"), v.literal("approval"));
 
 export const coachJobState = v.union(
-  v.literal("new"),
-  v.literal("queued"),
-  v.literal("claimed"),
-  v.literal("done"),
-  v.literal("failed"),
-  v.literal("cancelled"),
+  ...COACH_JOB_STATES.map((state) => v.literal(state)),
 );
 
 const catalogComponent = v.object({

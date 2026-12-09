@@ -123,3 +123,15 @@ export function coachInstructions(data: CoachPromptData): string {
     ...replyLanguageLine(data),
   ].join("\n\n");
 }
+
+export function planInstructions(plan: {
+  context: Omit<CoachPromptData, "allowWrite" | "replyLanguage">;
+  allowWrite: boolean;
+  replyLanguage: string | null;
+}): string {
+  return coachInstructions({
+    ...plan.context,
+    allowWrite: plan.allowWrite,
+    replyLanguage: plan.replyLanguage,
+  });
+}

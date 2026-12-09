@@ -3,11 +3,15 @@ import {
   COACH_READ_TOOLS,
   coachToolSpecs,
   type CoachToolName,
+  needsCardApproval,
 } from "@/lib/ai/coachToolSpecs";
-import { capToolOutput, TOOL_FAILURE } from "@/lib/ai/toolOutputCap";
+import {
+  capToolOutput,
+  memoryOutputText,
+  TOOL_FAILURE,
+} from "@/lib/ai/toolOutputCap";
 import { withToolRules } from "@/lib/ai/toolRules";
 import { hasToolCall } from "@/lib/ai/recoveredStep";
-import { CARD_WRITE_TOOLS } from "@/lib/constants";
 import type { JobId, WorkerGateway } from "./gateway";
 
 export interface ToolTarget {
@@ -19,16 +23,9 @@ export interface ToolTarget {
   allowWrite: boolean;
 }
 
-const APPROVAL_TOOLS: ReadonlySet<string> = new Set(CARD_WRITE_TOOLS);
-
 function parsedOutput(raw: string | null): unknown {
   if (raw === null) throw new Error("The job is no longer this worker's");
   return JSON.parse(raw);
-}
-
-function memoryText(output: unknown): string {
-  const result = output as { result?: string; error?: string } | null;
-  return result?.error ?? result?.result ?? JSON.stringify(output);
 }
 
 export function workerTools(target: ToolTarget): ToolSet {
@@ -58,7 +55,7 @@ export function workerTools(target: ToolTarget): ToolSet {
             description: spec.description,
             inputSchema: spec.inputSchema,
             execute: async (input, options) =>
-              memoryText(await write(name, input, options)),
+              memoryOutputText(await write(name, input, options)),
           })
         : tool({
             description: spec.description,
@@ -87,7 +84,7 @@ export function workerTools(target: ToolTarget): ToolSet {
       tools[name] = tool({
         description: spec.description,
         inputSchema: spec.inputSchema,
-        needsApproval: APPROVAL_TOOLS.has(name),
+        needsApproval: needsCardApproval(name),
         execute: async (input, options) => await write(name, input, options),
       });
     }

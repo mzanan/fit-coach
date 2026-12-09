@@ -21,7 +21,7 @@ function harness(attempt: number | null, generate: Generate) {
     progress: vi.fn<WorkerGateway["progress"]>(async () => ({
       cancelled: false,
     })),
-    complete: vi.fn<WorkerGateway["complete"]>(async () => null),
+    complete: vi.fn<WorkerGateway["complete"]>(async () => true),
   };
   const stream = {
     ack: vi.fn<JobStream["ack"]>(async () => {}),

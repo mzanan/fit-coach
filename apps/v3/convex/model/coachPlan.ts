@@ -15,17 +15,17 @@ import { aiCallTelemetry } from "./aiTelemetry";
 import { catalogSources } from "./catalogSources";
 import { loadModelRef } from "./modelRef";
 
-export type CoachPlan =
-  | { kind: "static"; text: string }
-  | {
-      kind: "model";
-      ref: ModelRef;
-      toolPin: string[] | undefined;
-      allowWrite: boolean;
-      context: TurnContext;
-      replyLanguage: string | null;
-      distinctId: Id<"users"> | undefined;
-    };
+export interface ModelPlan {
+  kind: "model";
+  ref: ModelRef;
+  toolPin: string[] | undefined;
+  allowWrite: boolean;
+  context: TurnContext;
+  replyLanguage: string | null;
+  distinctId: Id<"users"> | undefined;
+}
+
+export type CoachPlan = { kind: "static"; text: string } | ModelPlan;
 
 async function staticPlan(
   ctx: ActionCtx,
@@ -46,7 +46,11 @@ export async function planCoachTurn(
     const lines: string[] = await ctx.runQuery(internal.coach.reads.snapshot, {
       userId: turn.userId,
     });
-    return await staticPlan(ctx, turn.turnId, deterministicSnapshotReply(lines));
+    return await staticPlan(
+      ctx,
+      turn.turnId,
+      deterministicSnapshotReply(lines),
+    );
   }
   const sources = catalogSources(ctx);
   let toolPin: string[] | null | undefined;

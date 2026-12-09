@@ -6,10 +6,14 @@ import {
   coachToolSpecs,
   type CoachToolName,
   type CoachWriteTool,
+  needsCardApproval,
 } from "@/lib/ai/coachToolSpecs";
 import { withToolRules } from "@/lib/ai/toolRules";
-import { capToolOutput, TOOL_FAILURE } from "@/lib/ai/toolOutputCap";
-import { CARD_WRITE_TOOLS } from "@/lib/constants";
+import {
+  capToolOutput,
+  memoryOutputText,
+  TOOL_FAILURE,
+} from "@/lib/ai/toolOutputCap";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
@@ -27,7 +31,11 @@ type WriteArgs = {
   input: unknown;
 };
 
-export type WriteMutation = FunctionReference<"mutation", "internal", WriteArgs>;
+export type WriteMutation = FunctionReference<
+  "mutation",
+  "internal",
+  WriteArgs
+>;
 
 export const WRITE_MUTATIONS: Record<CoachWriteTool, WriteMutation> = {
   log_meal: internal.coach.writes.logMeal,
@@ -42,8 +50,6 @@ export const WRITE_MUTATIONS: Record<CoachWriteTool, WriteMutation> = {
   close_day: internal.coach.writes.closeDay,
   set_targets: internal.coach.writes.setTargets,
 };
-
-const APPROVAL_TOOLS: ReadonlySet<string> = new Set(CARD_WRITE_TOOLS);
 
 function readTool(
   name: CoachToolName,
@@ -86,13 +92,10 @@ function memoryTool(
       allowWrite: target.allowWrite,
       input,
     }),
-    toModelOutput: (_ctx, { output }) => {
-      const result = output as { result?: string; error?: string };
-      return {
-        type: "text",
-        value: result.error ?? result.result ?? JSON.stringify(output),
-      };
-    },
+    toModelOutput: (_ctx, { output }) => ({
+      type: "text",
+      value: memoryOutputText(output),
+    }),
   });
 }
 
@@ -111,7 +114,7 @@ function writeTool(
       today: target.today,
       input,
     }),
-    needsApproval: APPROVAL_TOOLS.has(name),
+    needsApproval: needsCardApproval(name),
   });
 }
 

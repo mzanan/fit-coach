@@ -1,7 +1,8 @@
 import { fetchContextWithPrompt } from "@convex-dev/agent";
 import { v } from "convex/values";
-import { coachInstructions } from "@/lib/ai/coachInstructions";
-import type { CoachWriteTool } from "@/lib/ai/coachToolSpecs";
+import { planInstructions } from "@/lib/ai/coachInstructions";
+import { isCoachWriteTool } from "@/lib/ai/coachToolSpecs";
+import type { AiProvider, ReasoningEffort } from "@/lib/ai/options";
 import { components, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { ActiveKeyView } from "../aiCredentials";
@@ -15,6 +16,7 @@ import {
   COACH_RECENT_MESSAGES,
   coachContextHandler,
 } from "../model/coachAgent";
+import { journaledCall, recordCall } from "../model/coachCalls";
 import { planCoachTurn } from "../model/coachPlan";
 import { WRITE_MUTATIONS } from "../model/coachTools";
 import { assertTextSize } from "../model/jsonSize";
@@ -42,9 +44,9 @@ export type WorkerPlan =
       today: string;
       allowWrite: boolean;
       instructions: string;
-      provider: string;
+      provider: AiProvider;
       model: string;
-      reasoningEffort: string;
+      reasoningEffort: ReasoningEffort;
       routeOnly: string[] | undefined;
       apiKeyEnc: string;
       runId: string;
@@ -81,11 +83,7 @@ export const prepare = workerAction({
       userId: turn.userId,
       today: plan.context.today,
       allowWrite: plan.allowWrite,
-      instructions: coachInstructions({
-        ...plan.context,
-        allowWrite: plan.allowWrite,
-        replyLanguage: plan.replyLanguage,
-      }),
+      instructions: planInstructions(plan),
       provider: plan.ref.provider,
       model: plan.ref.model,
       reasoningEffort: plan.ref.reasoningEffort,
@@ -134,10 +132,6 @@ export const read = workerQuery({
   },
 });
 
-function isWriteTool(tool: string): tool is CoachWriteTool {
-  return tool in WRITE_MUTATIONS;
-}
-
 export const write = workerMutation({
   args: {
     ...jobArgs,
@@ -154,15 +148,12 @@ export const write = workerMutation({
     const runId = owned?.turn.runId;
     if (!owned || !runId) return null;
     const { turn } = owned;
-    const journaled = await ctx.db
-      .query("coachCalls")
-      .withIndex("by_job_step_call", (q) =>
-        q
-          .eq("jobId", args.jobId)
-          .eq("stepIndex", args.stepIndex)
-          .eq("toolCallId", args.toolCallId),
-      )
-      .unique();
+    const journaled = await journaledCall(
+      ctx,
+      args.jobId,
+      args.stepIndex,
+      args.toolCallId,
+    );
     if (journaled) return journaled.output;
     const input: unknown = JSON.parse(assertTextSize("Tool input", args.input));
     const base = {
@@ -177,13 +168,13 @@ export const write = workerMutation({
         ...base,
         allowWrite: args.allowWrite,
       });
-    } else if (args.allowWrite && isWriteTool(args.tool)) {
+    } else if (args.allowWrite && isCoachWriteTool(args.tool)) {
       output = await ctx.runMutation(WRITE_MUTATIONS[args.tool], base);
     } else {
       output = { error: `Unknown tool ${args.tool}` };
     }
     const serialized = JSON.stringify(output ?? null);
-    await ctx.db.insert("coachCalls", {
+    await recordCall(ctx, {
       userId: turn.userId,
       jobId: args.jobId,
       stepIndex: args.stepIndex,
@@ -192,7 +183,6 @@ export const write = workerMutation({
       inThread: args.inThread,
       input: args.input,
       output: serialized,
-      createdAt: Date.now(),
     });
     return serialized;
   },

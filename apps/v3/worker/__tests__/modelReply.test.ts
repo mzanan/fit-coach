@@ -57,8 +57,8 @@ function call(toolName: string, input: object): LanguageModelV4StreamPart[] {
   ];
 }
 
-const plan = {
-  kind: "model" as const,
+const plan: Extract<WorkerPlan, { kind: "model" }> = {
+  kind: "model",
   steps: 0,
   userId: "user1",
   today: "2026-01-05",

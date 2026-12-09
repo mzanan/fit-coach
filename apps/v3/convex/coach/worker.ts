@@ -1,24 +1,27 @@
 import { v } from "convex/values";
 import { VALKEY_RECLAIM_IDLE_MS } from "@/lib/ai/limits";
-import { isDuplicateDelivery } from "@/lib/ai/replyQueue";
+import {
+  isDuplicateDelivery,
+  isLiveValkeyTurn,
+  isOpenJob,
+  parseStepMessages,
+} from "@/lib/ai/replyQueue";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { workerMutation, workerQuery } from "../functions";
-import { coachAgent } from "../model/coachAgent";
+import { endJob, jobsOfTurn } from "../model/coachJobs";
+import { deleteLiveRows, writeLiveText } from "../model/coachLive";
 import { pendingApprovals } from "../model/coachSend";
-import { assertTextSize } from "../model/jsonSize";
+import { assertTextSize, STEP_MAX_BYTES } from "../model/jsonSize";
 import {
-  deleteLiveRows,
-  endJob,
-  isOpenJob,
-  jobsOfTurn,
-} from "../model/valkeyQueue";
-import { fencedJob, recoverOpenStep } from "../model/workerJobs";
+  fencedJob,
+  recoverOpenStep,
+  saveJobStep,
+  type StepMessages,
+} from "../model/workerJobs";
 
 const PENDING_BATCH = 50;
-
-const CLAIMABLE = new Set(["new", "queued", "claimed"]);
 
 async function runSuperseded(
   ctx: MutationCtx,
@@ -69,13 +72,13 @@ export const claim = workerMutation({
   args: { jobId: v.id("coachJobs"), entryId: v.string() },
   handler: async (ctx, { jobId, entryId }) => {
     const job = await ctx.db.get("coachJobs", jobId);
-    if (!job || !CLAIMABLE.has(job.state)) return null;
+    if (!job || !isOpenJob(job)) return null;
     const now = Date.now();
     if (isDuplicateDelivery(job, entryId, now, VALKEY_RECLAIM_IDLE_MS)) {
       return null;
     }
     const turn = await ctx.db.get("coachTurns", job.turnId);
-    if (!turn || turn.endedAt !== undefined || turn.queue !== "valkey") {
+    if (!turn || !isLiveValkeyTurn(turn)) {
       await endJob(ctx, job, "cancelled");
       return null;
     }
@@ -112,46 +115,16 @@ export const progress = workerMutation({
   handler: async (ctx, { jobId, attempt, text }) => {
     const fenced = await fencedJob(ctx, jobId, attempt);
     if (!fenced) return { cancelled: true };
-    const { job, turn } = fenced;
+    const { job } = fenced;
     const now = Date.now();
     await ctx.db.patch("coachJobs", jobId, {
       heartbeatAt: now,
       firstTokenAt: job.firstTokenAt ?? (text ? now : undefined),
     });
-    if (text === undefined) return { cancelled: false };
-    const live = await ctx.db
-      .query("coachLive")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
-      .first();
-    if (live) {
-      await ctx.db.patch("coachLive", live._id, { text, updatedAt: now });
-    } else {
-      await ctx.db.insert("coachLive", {
-        userId: job.userId,
-        jobId,
-        turnId: turn._id,
-        threadId: job.threadId,
-        text,
-        updatedAt: now,
-      });
-    }
+    if (text !== undefined) await writeLiveText(ctx, job, text, now);
     return { cancelled: false };
   },
 });
-
-const STEP_MAX_BYTES = 768 * 1024;
-
-type StepMessages = Parameters<typeof coachAgent.saveMessages>[1]["messages"];
-
-function parseStep(raw: string): StepMessages {
-  const parsed: unknown = JSON.parse(
-    assertTextSize("Step", raw, STEP_MAX_BYTES),
-  );
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error("A step needs at least one message");
-  }
-  return parsed as StepMessages;
-}
 
 export const saveStep = workerMutation({
   args: {
@@ -164,14 +137,15 @@ export const saveStep = workerMutation({
     const fenced = await fencedJob(ctx, jobId, attempt);
     if (!fenced) return { cancelled: true };
     const { job, turn } = fenced;
-    await coachAgent.saveMessages(ctx, {
-      threadId: job.threadId,
-      userId: turn.userId,
-      promptMessageId: job.promptMessageId,
-      messages: parseStep(messages),
-      idempotencyKey: `valkey:${jobId}:${stepIndex}`,
-      skipEmbeddings: true,
-    });
+    await saveJobStep(
+      ctx,
+      job,
+      turn.userId,
+      stepIndex,
+      parseStepMessages(
+        assertTextSize("Step", messages, STEP_MAX_BYTES),
+      ) as StepMessages,
+    );
     await deleteLiveRows(ctx, jobId);
     await ctx.db.patch("coachJobs", jobId, {
       heartbeatAt: Date.now(),
@@ -192,11 +166,14 @@ export const complete = workerMutation({
     ),
     reason: v.string(),
   },
-  handler: async (ctx, { jobId, attempt, outcome: reported, reason }) => {
+  handler: async (
+    ctx,
+    { jobId, attempt, outcome: reported, reason },
+  ): Promise<boolean> => {
     const fenced = await fencedJob(ctx, jobId, attempt);
     if (!fenced) {
       await endOrphanedJob(ctx, jobId, attempt);
-      return;
+      return false;
     }
     const { job, turn } = fenced;
     const awaiting =
@@ -207,7 +184,7 @@ export const complete = workerMutation({
         ));
     if (awaiting) {
       await endJob(ctx, job, "done");
-      return;
+      return true;
     }
     const outcome = reported === "failed" ? "failed" : "answered";
     await endJob(
@@ -224,5 +201,6 @@ export const complete = workerMutation({
       turnId: turn._id,
       reason,
     });
+    return true;
   },
 });

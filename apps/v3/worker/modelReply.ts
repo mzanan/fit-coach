@@ -1,13 +1,7 @@
 import { stepCountIs, streamText, type ModelMessage } from "ai";
 import { COACH_MAX_TOOL_STEPS } from "@/lib/ai/limits";
-import {
-  coachMaxOutputTokens,
-  gatewayReasoning,
-  reasoningOptions,
-  resolveModel,
-  type ModelRef,
-} from "@/lib/ai/models";
-import type { AiProvider, ReasoningEffort } from "@/lib/ai/options";
+import { coachModelCall } from "@/lib/ai/coachModelCall";
+import type { ModelRef } from "@/lib/ai/models";
 import { credentialAad, decryptSecret } from "@/lib/secretCrypto";
 import type { Generate } from "./runJob";
 import { workerTools } from "./tools";
@@ -32,15 +26,13 @@ export function modelReply(encryptionKey: string | undefined): Generate {
       { primary: encryptionKey },
     );
     const ref: ModelRef = {
-      provider: plan.provider as AiProvider,
+      provider: plan.provider,
       model: plan.model,
       apiKey,
-      reasoningEffort: plan.reasoningEffort as ReasoningEffort,
+      reasoningEffort: plan.reasoningEffort,
       userId: plan.userId,
     };
-    const model = resolveModel(
-      plan.routeOnly ? { ...ref, routeOnly: plan.routeOnly } : ref,
-    );
+    const call = coachModelCall(ref, plan.routeOnly);
     for (
       let stepIndex = plan.steps;
       stepIndex < COACH_MAX_TOOL_STEPS;
@@ -49,7 +41,7 @@ export function modelReply(encryptionKey: string | undefined): Generate {
       const raw = await gateway.context(job.jobId, job.attempt);
       if (raw === null) return "answered";
       const result = streamText({
-        model,
+        ...call,
         system: plan.instructions,
         messages: JSON.parse(raw) as ModelMessage[],
         tools: workerTools({
@@ -61,9 +53,6 @@ export function modelReply(encryptionKey: string | undefined): Generate {
           allowWrite: plan.allowWrite,
         }),
         stopWhen: stepCountIs(1),
-        providerOptions: reasoningOptions(ref),
-        reasoning: gatewayReasoning(ref),
-        maxOutputTokens: coachMaxOutputTokens(ref),
         abortSignal: job.signal,
       });
       let text = "";
