@@ -41,6 +41,7 @@ import {
   deleteUserThreads,
   ensureThreadId,
 } from "../model/coachThreads";
+import { liveViews } from "../model/coachLive";
 import { findDay } from "../model/days";
 import { getProfile } from "../model/profiles";
 import {
@@ -139,18 +140,7 @@ export const live = userQuery({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }): Promise<CoachLiveView[]> => {
     await ownThread(ctx, ctx.user._id, threadId);
-    const rows = await ctx.db
-      .query("coachLive")
-      .withIndex("by_thread", (q) => q.eq("threadId", threadId))
-      .collect();
-    const views: CoachLiveView[] = [];
-    for (const row of rows) {
-      if (row.userId !== ctx.user._id) continue;
-      const turn = await ctx.db.get("coachTurns", row.turnId);
-      if (turn?.order === undefined) continue;
-      views.push({ id: row._id, order: turn.order, text: row.text });
-    }
-    return views;
+    return await liveViews(ctx, ctx.user._id, threadId);
   },
 });
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  CARD_WRITE_TOOLS,
   COMPANY_OPTIONS,
   FATIGUE_SCORE_MAX,
   FATIGUE_SCORE_MIN,
@@ -143,6 +144,16 @@ export const COACH_WRITE_TOOLS = [
 ] as const;
 
 export type CoachWriteTool = (typeof COACH_WRITE_TOOLS)[number];
+
+const CARD_TOOLS: ReadonlySet<string> = new Set(CARD_WRITE_TOOLS);
+
+export function needsCardApproval(name: string): boolean {
+  return CARD_TOOLS.has(name);
+}
+
+export function isCoachWriteTool(name: string): name is CoachWriteTool {
+  return (COACH_WRITE_TOOLS as readonly string[]).includes(name);
+}
 
 export type CoachToolName = CoachReadTool | CoachWriteTool;
 

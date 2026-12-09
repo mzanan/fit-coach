@@ -11,3 +11,8 @@ export function capToolOutput(value: unknown): unknown {
 export const TOOL_FAILURE = {
   error: "The app data is temporarily unavailable. Tell the user to try again.",
 };
+
+export function memoryOutputText(output: unknown): string {
+  const result = output as { result?: string; error?: string } | null;
+  return result?.error ?? result?.result ?? JSON.stringify(output);
+}
