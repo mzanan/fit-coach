@@ -22,8 +22,11 @@ export const write = mcpMutation({
     idempotencyKey: v.optional(v.string()),
   },
   handler: async (ctx, { tool, input, idempotencyKey }) => {
+    const today = coachToday(await getProfile(ctx, ctx.user._id));
     const key = async () =>
-      idempotencyKey === undefined ? undefined : mcpReceiptKey(idempotencyKey);
+      idempotencyKey === undefined
+        ? undefined
+        : mcpReceiptKey(today, idempotencyKey);
     if (tool === "memory") {
       return await guarded(() =>
         runMemoryCommand(ctx, { input: input ?? {}, key }, true),
@@ -32,7 +35,6 @@ export const write = mcpMutation({
     if (!isCoachWriteTool(tool)) {
       throw new ConvexError(`Unknown write tool ${tool}.`);
     }
-    const today = coachToday(await getProfile(ctx, ctx.user._id));
     return await guarded(() =>
       COACH_WRITES[tool](ctx, { today, input: input ?? {}, key }),
     );

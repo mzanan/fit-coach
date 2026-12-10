@@ -21,8 +21,8 @@ export function mcpToolRoute(name: CoachToolName): McpToolRoute {
   return name === "memory" || isCoachWriteTool(name) ? "write" : "read";
 }
 
-export function mcpReceiptKey(idempotencyKey: string): string {
-  return `${MCP_RECEIPT_PREFIX}${idempotencyKey}`;
+export function mcpReceiptKey(day: string, idempotencyKey: string): string {
+  return `${MCP_RECEIPT_PREFIX}${day}:${idempotencyKey}`;
 }
 
 const idempotencyKeyField = z
@@ -31,7 +31,7 @@ const idempotencyKeyField = z
   .max(MCP_IDEMPOTENCY_KEY_MAX)
   .optional()
   .describe(
-    "Optional. A key unique to this write (for example md:2026-09-23:lunch:1). Repeating a call with the same key returns the first result instead of writing twice; use a new key for new or corrected data.",
+    "Optional. A key unique to this write (for example md:2026-09-23:lunch:1). Repeating a call with the same key on the same day returns the first result instead of writing twice; use a new key for new or corrected data.",
   );
 
 export function withIdempotencyKey(schema: z.ZodType): z.ZodType {

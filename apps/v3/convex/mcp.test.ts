@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
-import { MCP_NO_ACCOUNT } from "./model/users";
+import { MCP_NO_ACCOUNT, MCP_SEVERAL_ACCOUNTS } from "./model/users";
 import { MCP_UNAUTHORIZED } from "./model/mcpAuth";
 import { setup } from "./testing/harness.fixture";
 import { asClerk, liveMealsOf, logSecretMealForA } from "./testing/mcp.fixture";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("MCP functions", () => {
   it("refuses calls without the server key", async () => {
@@ -44,7 +48,12 @@ describe("MCP functions", () => {
       new Set(["mcp"]),
     );
     expect(receipts.map((receipt) => [receipt.key, receipt.source])).toEqual([
-      ["mcp:md:2026-01-05:breakfast:1", "mcp"],
+      [
+        expect.stringMatching(
+          /^mcp:\d{4}-\d{2}-\d{2}:md:2026-01-05:breakfast:1$/,
+        ),
+        "mcp",
+      ],
     ]);
   });
 
@@ -54,6 +63,31 @@ describe("MCP functions", () => {
     const second = await logSecretMealForA(h, "batch:1");
     expect(second).toEqual(first);
     expect(await liveMealsOf(h, h.userAId)).toHaveLength(1);
+  });
+
+  it("writes again when a key is reused on a later day", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-02T12:00:00Z"));
+    const h = await setup();
+    await logSecretMealForA(h, "breakfast:1");
+    vi.setSystemTime(new Date("2026-03-03T12:00:00Z"));
+    await logSecretMealForA(h, "breakfast:1");
+    const meals = await liveMealsOf(h, h.userAId);
+    expect(new Set(meals.map((meal) => meal.logicalDay)).size).toBe(2);
+  });
+
+  it("refuses a sign-in that matches several accounts", async () => {
+    const h = await setup();
+    await h.t.run((ctx) =>
+      ctx.db.patch("users", h.userBId, { clerkId: asClerk("A").clerkId }),
+    );
+    await expect(
+      h.t.query(api.mcp.read, {
+        ...asClerk("A"),
+        tool: "get_today",
+        input: {},
+      }),
+    ).rejects.toThrow(MCP_SEVERAL_ACCOUNTS);
   });
 
   it("writes twice without a key", async () => {

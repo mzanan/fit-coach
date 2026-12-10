@@ -38,7 +38,7 @@ describe("mcp tools", () => {
     expect(splitIdempotencyKey(undefined)).toEqual({ rest: {} });
   });
 
-  it("namespaces receipt keys", () => {
-    expect(mcpReceiptKey("md:1")).toBe("mcp:md:1");
+  it("namespaces receipt keys by day", () => {
+    expect(mcpReceiptKey("2026-01-05", "md:1")).toBe("mcp:2026-01-05:md:1");
   });
 });
