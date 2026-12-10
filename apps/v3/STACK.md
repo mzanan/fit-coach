@@ -16,7 +16,7 @@ Baseline for comparing coach variants. Verified against the code on 2026-12-08.
 | Piece | Technology |
 | --- | --- |
 | Database | Convex 1.51 (tables, server functions, reactive queries from the browser, file storage); local anonymous deployment for dev |
-| Isolation | Every function built with `convex/functions.ts` builders that resolve the user from the Clerk token; raw builders banned by ESLint; owner checks on every id; two-user isolation suite over every public function |
+| Isolation | Every function built with `convex/functions.ts` builders that resolve the user from the Clerk token (MCP functions: server key `MCP_KEY` plus the Clerk id verified by the Next route); raw builders banned by ESLint; owner checks on every id; two-user isolation suite over every public function |
 | Audit | Trigger wrapper writes every change to `writeChanges`; coach and Claude writes grouped under receipts; tombstones for undo |
 | Legacy | Settings > Backup still reads the old Postgres (Neon) database; `pnpm legacy` copies a user from Neon into Convex |
 
@@ -25,6 +25,7 @@ Baseline for comparing coach variants. Verified against the code on 2026-12-08.
 | Piece | Technology |
 | --- | --- |
 | Users | Clerk (modal sign-in), `clerkMiddleware` in `src/proxy.ts`, Convex auth via `ConvexProviderWithClerk` |
+| MCP | Remote MCP server at `/api/mcp` (`mcp-handler`, `@clerk/mcp-tools`); Clerk is the OAuth server (dynamic client registration, opaque access tokens, audience = `MCP_RESOURCE_URL`) |
 
 ## AI
 
