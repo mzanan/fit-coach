@@ -7,7 +7,9 @@
         "$TURBO_EXTENDS$",
         "CLERK_SECRET_KEY",
         "NEXT_PUBLIC_CLERK_*",
-        "NEXT_PUBLIC_CONVEX_*"
+        "NEXT_PUBLIC_CONVEX_*",
+        "MCP_KEY",
+        "MCP_RESOURCE_URL"
       ]
     },
     "dev": {
@@ -19,11 +21,13 @@
         "CONVEX_*",
         "WORKER_KEY",
         "COACH_QUEUE",
-        "VALKEY_*"
+        "VALKEY_*",
+        "MCP_KEY",
+        "MCP_RESOURCE_URL"
       ]
     },
     "test": {
-      "env": ["$TURBO_EXTENDS$", "WORKER_KEY"]
+      "env": ["$TURBO_EXTENDS$", "WORKER_KEY", "MCP_KEY"]
     }
   }
 }

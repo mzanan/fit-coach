@@ -33,6 +33,25 @@ export async function requireUserById(
   return user;
 }
 
+export const MCP_NO_ACCOUNT =
+  "No Fit Coach account for this sign-in yet; open the app and sign in once.";
+export const MCP_SEVERAL_ACCOUNTS =
+  "More than one Fit Coach account matches this sign-in.";
+
+export async function requireUserByClerkId(
+  ctx: QueryCtx,
+  clerkId: string,
+): Promise<Doc<"users">> {
+  const users = await ctx.db
+    .query("users")
+    .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
+    .take(2);
+  if (users.length > 1) throw new ConvexError(MCP_SEVERAL_ACCOUNTS);
+  const [user] = users;
+  if (!user) throw new ConvexError(MCP_NO_ACCOUNT);
+  return user;
+}
+
 export async function upsertCurrentUser(
   ctx: MutationCtx,
   { analyticsConsent }: { analyticsConsent?: boolean } = {},

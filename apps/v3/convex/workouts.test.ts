@@ -281,7 +281,7 @@ describe("workouts.logSession", () => {
       ctx.db.query("writeReceipts").collect(),
     );
     expect(receipts).toMatchObject([
-      { tool: "log_workout_session", source: "coach" },
+      { tool: "log_workout_session", source: "app" },
     ]);
   });
 

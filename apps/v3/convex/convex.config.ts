@@ -10,6 +10,7 @@ const app = defineApp({
     INTEGRATIONS_ENC_KEY_OLD: v.optional(v.string()),
     COACH_QUEUE: v.optional(v.string()),
     WORKER_KEY: v.optional(v.string()),
+    MCP_KEY: v.optional(v.string()),
   },
 });
 

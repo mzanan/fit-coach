@@ -137,7 +137,7 @@ export async function writeOnce<T>(
       key: call.idempotencyKey,
       tool: call.tool,
       input: call.input,
-      source: call.source ?? "coach",
+      source: call.source,
     },
     write,
     isFailure,
