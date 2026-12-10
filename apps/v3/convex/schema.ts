@@ -27,6 +27,7 @@ const macros = {
 export const writeSource = v.union(
   v.literal("app"),
   v.literal("coach"),
+  v.literal("mcp"),
   v.literal("cron"),
   v.literal("workflow"),
   v.literal("legacy"),
