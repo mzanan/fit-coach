@@ -129,6 +129,8 @@ export const COACH_READ_TOOLS = [
 
 export type CoachReadTool = (typeof COACH_READ_TOOLS)[number];
 
+export const MEMORY_TOOL = "memory" satisfies CoachReadTool;
+
 export const COACH_WRITE_TOOLS = [
   "log_meal",
   "log_estimated_meal",

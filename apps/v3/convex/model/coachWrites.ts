@@ -1,8 +1,8 @@
-import { ConvexError } from "convex/values";
 import type { CoachWriteTool } from "@/lib/ai/coachToolSpecs";
 import type { MemoryCommandInput } from "@/lib/history/memorySchemas";
 import { memoryCities } from "@/lib/memory/memoryIndex";
 import { TOOL_FAILURE } from "@/lib/ai/toolOutputCap";
+import { convexErrorMessage } from "@/lib/convexErrorText";
 import type { Targets } from "@/lib/targets";
 import { canonicalCity, locationSlug, ruleKey } from "@/lib/userMemory";
 import {
@@ -46,12 +46,8 @@ export async function guarded<T>(write: () => Promise<T>): Promise<T | object> {
   try {
     return await write();
   } catch (error) {
-    if (error instanceof ConvexError) {
-      return {
-        logged: false,
-        error: typeof error.data === "string" ? error.data : error.message,
-      };
-    }
+    const message = convexErrorMessage(error);
+    if (message !== null) return { logged: false, error: message };
     console.error("coach write failed", error);
     return TOOL_FAILURE;
   }

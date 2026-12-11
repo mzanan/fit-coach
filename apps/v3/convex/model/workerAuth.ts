@@ -1,12 +1,8 @@
-import { ConvexError } from "convex/values";
-import { secretsEqual } from "@/lib/secretCompare";
 import { env } from "../_generated/server";
+import { assertServerKey } from "./serverKey";
 
 export const WORKER_UNAUTHORIZED = "Worker not authorized";
 
 export function assertWorkerKey(workerKey: string): void {
-  const expected = env.WORKER_KEY;
-  if (!expected || !secretsEqual(workerKey, expected)) {
-    throw new ConvexError(WORKER_UNAUTHORIZED);
-  }
+  assertServerKey(workerKey, env.WORKER_KEY, WORKER_UNAUTHORIZED);
 }

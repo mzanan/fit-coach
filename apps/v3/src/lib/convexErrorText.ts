@@ -6,3 +6,8 @@ export function convexErrorText(error: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+export function convexErrorMessage(error: unknown): string | null {
+  if (!(error instanceof ConvexError)) return null;
+  return typeof error.data === "string" ? error.data : error.message;
+}
