@@ -4,6 +4,7 @@ import {
   COACH_WRITE_TOOLS,
   type CoachToolName,
   isCoachWriteTool,
+  MEMORY_TOOL,
 } from "@/lib/ai/coachToolSpecs";
 
 export const MCP_RECEIPT_PREFIX = "mcp:";
@@ -18,7 +19,7 @@ export const MCP_TOOL_NAMES: readonly CoachToolName[] = [
 export type McpToolRoute = "read" | "write";
 
 export function mcpToolRoute(name: CoachToolName): McpToolRoute {
-  return name === "memory" || isCoachWriteTool(name) ? "write" : "read";
+  return name === MEMORY_TOOL || isCoachWriteTool(name) ? "write" : "read";
 }
 
 export function mcpReceiptKey(day: string, idempotencyKey: string): string {

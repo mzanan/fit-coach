@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
-import { MCP_NO_ACCOUNT, MCP_SEVERAL_ACCOUNTS } from "./model/users";
-import { MCP_UNAUTHORIZED } from "./model/mcpAuth";
+import {
+  MCP_NO_ACCOUNT,
+  MCP_SEVERAL_ACCOUNTS,
+  MCP_UNAUTHORIZED,
+} from "./model/mcpAuth";
 import { setup } from "./testing/harness.fixture";
 import { asClerk, liveMealsOf, logSecretMealForA } from "./testing/mcp.fixture";
 

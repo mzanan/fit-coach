@@ -16,12 +16,11 @@ import {
   query as rawQuery,
 } from "./_generated/server";
 import { withHistory } from "./model/history";
-import { assertMcpKey } from "./model/mcpAuth";
+import { assertMcpKey, requireMcpUser } from "./model/mcpAuth";
 import { assertWorkerKey } from "./model/workerAuth";
 import type { UserMutationCtx } from "./model/writeContext";
 import {
   getCurrentUser,
-  requireUserByClerkId,
   requireUserById,
   upsertCurrentUser,
 } from "./model/users";
@@ -131,7 +130,7 @@ export const mcpQuery = customQuery(rawQuery, {
   input: async (ctx, { mcpKey, clerkId }) => {
     assertMcpKey(mcpKey);
     return {
-      ctx: { user: await requireUserByClerkId(ctx, clerkId) },
+      ctx: { user: await requireMcpUser(ctx, clerkId) },
       args: {},
     };
   },
@@ -141,7 +140,7 @@ export const mcpMutation = customMutation(rawMutation, {
   args: mcpArgs,
   input: async (ctx, { mcpKey, clerkId }) => {
     assertMcpKey(mcpKey);
-    const user = await requireUserByClerkId(ctx, clerkId);
+    const user = await requireMcpUser(ctx, clerkId);
     return { ctx: withHistory(ctx, user, "mcp"), args: {} };
   },
 });

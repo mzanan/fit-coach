@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { isCoachWriteTool } from "@/lib/ai/coachToolSpecs";
+import { isCoachWriteTool, MEMORY_TOOL } from "@/lib/ai/coachToolSpecs";
 import { mcpReceiptKey } from "@/lib/mcp/tools";
 import { mcpMutation, mcpQuery } from "./functions";
 import { coachToday } from "./model/coachContext";
@@ -27,7 +27,7 @@ export const write = mcpMutation({
       idempotencyKey === undefined
         ? undefined
         : mcpReceiptKey(today, idempotencyKey);
-    if (tool === "memory") {
+    if (tool === MEMORY_TOOL) {
       return await guarded(() =>
         runMemoryCommand(ctx, { input: input ?? {}, key }, true),
       );
