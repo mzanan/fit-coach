@@ -4,14 +4,13 @@ import {
   Check,
   ChevronRight,
   Copy,
-  RotateCcw,
+  Eraser,
   Pencil,
   Sparkles,
   Square,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Collapse } from "@/components/ui/Collapse";
@@ -28,6 +27,8 @@ import { LearnedChip } from "@/components/coach/LearnedChip";
 import { MacroTable } from "@/components/coach/MacroTable";
 import { UndoButton } from "@/components/coach/UndoButton";
 import { useCoachChat, type ChatBubble } from "@/components/coach/useCoachChat";
+import { useCopyText } from "@/components/coach/useCopyText";
+import { coachTranscript } from "@/lib/coachTranscript";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 const QUICK = [
@@ -65,28 +66,12 @@ function Thoughts({ text }: { text: string }) {
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timeout = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timeout);
-  }, [copied]);
-
+  const { copied, copy } = useCopyText();
   return (
     <button
       type="button"
       aria-label="Copy message"
-      onClick={() => {
-        if (!navigator.clipboard) {
-          toast.error("Clipboard not available");
-          return;
-        }
-        navigator.clipboard
-          .writeText(text)
-          .then(() => setCopied(true))
-          .catch(() => toast.error("Could not copy"));
-      }}
+      onClick={() => copy(text)}
       className="-mt-2 flex size-11 items-center justify-center text-muted-foreground sm:mt-0 sm:size-auto opacity-100 transition-colors duration-(--dur-fast) hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
     >
       {copied ? (
@@ -95,6 +80,27 @@ function CopyButton({ text }: { text: string }) {
         <Copy className="size-3.5" strokeWidth={1.5} />
       )}
     </button>
+  );
+}
+
+function CopyChatButton({ text }: { text: string }) {
+  const { copied, copy } = useCopyText();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-label="Copy conversation"
+      onClick={() => copy(text)}
+      className="shrink-0 text-muted-foreground hover:text-foreground"
+    >
+      {copied ? (
+        <Check className="size-4" strokeWidth={1.5} />
+      ) : (
+        <Copy className="size-4" strokeWidth={1.5} />
+      )}
+      Copy
+    </Button>
   );
 }
 
@@ -209,17 +215,20 @@ export function CoachPanel() {
             ))}
           </div>
           {chat.bubbles.length ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Clear conversation"
-              disabled={chat.loading}
-              onClick={() => chat.setConfirmOpen(true)}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcw className="size-4" strokeWidth={1.5} />
-            </Button>
+            <>
+              <CopyChatButton text={coachTranscript(chat.bubbles)} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={chat.loading}
+                onClick={() => chat.setConfirmOpen(true)}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <Eraser className="size-4" strokeWidth={1.5} />
+                Clear
+              </Button>
+            </>
           ) : null}
         </div>
 
