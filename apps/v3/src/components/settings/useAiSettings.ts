@@ -46,6 +46,7 @@ export function useAiSettings(setup: AiSetupView) {
     Partial<Record<KeyedProvider, ModelList>>
   >({});
   const requested = useRef(new Set<AiProvider>());
+  const listedKey = useRef<string | null>(null);
 
   const savedFor = (target: AiProvider) =>
     setup.saved.find((credential) => credential.provider === target) ?? null;
@@ -177,6 +178,7 @@ export function useAiSettings(setup: AiSetupView) {
     setApiKey("");
     setSearch("");
     setTypedModels(null);
+    listedKey.current = null;
     if (!savedFor(next) || setup.active?.provider === next) return;
 
     startTransition(async () => {
@@ -195,25 +197,23 @@ export function useAiSettings(setup: AiSetupView) {
     });
   }
 
-  function loadModels() {
+  function loadModels(typed: string = apiKey) {
     if (!isKeyedProvider(provider)) return;
-    if (!apiKey.trim()) {
-      toast.error("Enter your API key first.");
-      return;
-    }
+    const key = typed.trim();
+    if (!key || listedKey.current === key) return;
+    listedKey.current = key;
     const target = provider;
     startTransition(async () => {
       try {
-        const result = await listTypedModels({
-          provider: target,
-          apiKey: apiKey.trim(),
-        });
+        const result = await listTypedModels({ provider: target, apiKey: key });
         if (result.error) {
+          listedKey.current = null;
           toast.error(result.error);
           return;
         }
         setTypedModels(result.models ?? []);
       } catch {
+        listedKey.current = null;
         toast.error("Could not load the model list. Try again.");
       }
     });
@@ -250,6 +250,7 @@ export function useAiSettings(setup: AiSetupView) {
       () => {
         setApiKey("");
         setTypedModels(null);
+        listedKey.current = null;
         clearDraft(target);
       },
     );
@@ -266,6 +267,7 @@ export function useAiSettings(setup: AiSetupView) {
       () => {
         setConfirmOpen(false);
         setTypedModels(null);
+        listedKey.current = null;
         clearDraft(target);
         forgetList(target);
       },

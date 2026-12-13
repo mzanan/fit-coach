@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, KeyRound, ListRestart, Trash2 } from "lucide-react";
+import { Check, KeyRound, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -111,6 +111,8 @@ export function AiCard({ setup }: AiCardProps) {
             placeholder={KEY_PLACEHOLDER[ai.provider]}
             value={ai.apiKey}
             onChange={(e) => ai.setApiKey(e.target.value)}
+            onPaste={(e) => ai.loadModels(e.clipboardData.getData("text"))}
+            onBlur={() => ai.loadModels()}
           />
         </div>
       )}
@@ -118,15 +120,11 @@ export function AiCard({ setup }: AiCardProps) {
       <div>
         <Label htmlFor="model-search">Model</Label>
         {ai.needsKeyToList ? (
-          <Button
-            variant="outline"
-            className="w-full"
-            disabled={ai.pending}
-            onClick={ai.loadModels}
-          >
-            <ListRestart className="size-4" />
-            {ai.pending ? "Loading..." : "Load models with this key"}
-          </Button>
+          <p className="text-meta text-muted-foreground">
+            {ai.pending
+              ? "Loading models..."
+              : "Paste your API key to see its models."}
+          </p>
         ) : (
           <>
             <SearchField
