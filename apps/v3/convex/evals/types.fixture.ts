@@ -1,6 +1,16 @@
 import type { MealCategoryKey } from "@/lib/constants";
 
-export type Series = "J1" | "J2" | "J3" | "J4" | "J5" | "J6" | "J9" | "L" | "D";
+export type Series =
+  | "J1"
+  | "J2"
+  | "J3"
+  | "J4"
+  | "J5"
+  | "J6"
+  | "J9"
+  | "L"
+  | "D"
+  | "R";
 
 export type GradedTable =
   | "meals"
@@ -87,6 +97,13 @@ export interface TurnExpectation {
   tools?: string[];
   anyTool?: string[];
   forbidTools?: string[];
+  expectFailure?: boolean;
+  outcome?: string;
+  maxFetches?: number;
+  maxMainFetches?: number;
+  maxSideFetches?: number;
+  maxFailedFetches?: number;
+  maxAnswerMs?: number;
 }
 
 export interface ScenarioTurn {
@@ -126,10 +143,19 @@ export interface ScenarioSeed {
   rules?: string[];
 }
 
+export interface FaultSpec {
+  match: "main" | "side";
+  status: number;
+  body: string;
+  times?: number;
+}
+
 export interface Scenario {
   id: string;
   series: Series;
   title: string;
   seed?: ScenarioSeed;
+  faults?: FaultSpec[];
+  baseline?: string;
   turns: ScenarioTurn[];
 }

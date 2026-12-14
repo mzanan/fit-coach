@@ -38,7 +38,10 @@ export function traceNotes(
 interface MessagePart {
   type?: unknown;
   toolName?: unknown;
+  text?: unknown;
 }
+
+export type LastStep = "text" | "tool" | "empty" | "none";
 
 export function toolCallsOf(
   messages: readonly { message?: { content: unknown } }[],
@@ -50,4 +53,21 @@ export function toolCallsOf(
       .filter((part) => part.type === "tool-call")
       .map((part) => String(part.toolName));
   });
+}
+
+export function lastStepOf(
+  messages: readonly { message?: { role: string; content: unknown } }[],
+): LastStep {
+  const last = messages.findLast(
+    (stored) => stored.message?.role === "assistant",
+  );
+  if (!last) return "none";
+  const content = last.message?.content;
+  if (typeof content === "string") return content.trim() ? "text" : "empty";
+  const parts = Array.isArray(content) ? (content as MessagePart[]) : [];
+  if (parts.some((part) => part.type === "tool-call")) return "tool";
+  const hasText = parts.some(
+    (part) => part.type === "text" && String(part.text ?? "").trim(),
+  );
+  return hasText ? "text" : "empty";
 }

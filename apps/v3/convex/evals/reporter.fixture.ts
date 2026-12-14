@@ -38,13 +38,14 @@ export default class EvalReporter implements Reporter {
     const summary = summarize({
       provider: config.provider,
       model: config.model,
+      reasoningEffort: config.reasoningEffort,
       reps: config.reps,
       startedAt,
       wallMs: Date.now() - this.startedAt.getTime(),
       scenarios,
     });
     const dir = path.join(this.root, RESULTS_DIR);
-    const stem = path.join(dir, resultFileStem(startedAt, summary.model));
+    const stem = path.join(dir, resultFileStem(startedAt, summary.model, summary.servedModels));
     const markdown = markdownReport(summary);
     await mkdir(dir, { recursive: true });
     await writeFile(`${stem}.json`, `${JSON.stringify(summary, null, 2)}\n`);

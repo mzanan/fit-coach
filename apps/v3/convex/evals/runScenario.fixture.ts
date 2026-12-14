@@ -11,6 +11,7 @@ import {
 import type { FixtureData } from "./fixtureData.fixture";
 import { gradeTurn } from "./grade.fixture";
 import { shortError } from "./providerErrors.fixture";
+import { addTokens, NO_TOKENS, sumTokens } from "./providerResponse.fixture";
 import type { ProviderTraffic } from "./providerTraffic.fixture";
 import {
   scenarioStatus,
@@ -18,6 +19,7 @@ import {
   type ScenarioResult,
 } from "./results.fixture";
 import { seedPlan, type SeedPayload } from "./seedPlan.fixture";
+import { replyNotes, turnMetrics } from "./turnMetrics.fixture";
 import type { Scenario } from "./types.fixture";
 
 type RepRun = Omit<RepResult, "attempts">;
@@ -39,9 +41,14 @@ function providerError(traffic: ProviderTraffic, since: number, text: string) {
   return failures.length ? `${text} (${failures.at(-1)})` : text;
 }
 
+function hasFaults(scenario: Scenario): boolean {
+  return (scenario.faults?.length ?? 0) > 0;
+}
+
 async function runRepOnce(context: RepContext): Promise<RepRun> {
   const { scenario, traffic, config } = context;
   const callsBefore = traffic.calls;
+  const recordsBefore = traffic.records.length;
   const failuresBefore = traffic.failures.length;
   const run: RepRun = {
     status: "pass",
@@ -50,7 +57,10 @@ async function runRepOnce(context: RepContext): Promise<RepRun> {
     unrequestedWrites: 0,
     modelCalls: 0,
     latencyMs: 0,
+    turns: [],
+    tokens: NO_TOKENS,
   };
+  traffic.arm(scenario.faults ?? []);
   try {
     const h = await startHarness();
     const seeded = await seedHarness(h, context.payload);
@@ -58,12 +68,21 @@ async function runRepOnce(context: RepContext): Promise<RepRun> {
     for (const [index, turn] of scenario.turns.entries()) {
       if (config.turnGapMs) await sleep(config.turnGapMs);
       const before = await changeIds(h);
+      const fetchMark = traffic.records.length;
       const started = Date.now();
       const turnId = await sendTurn(h, turn.user);
       run.latencyMs += Date.now() - started;
       const record = await observeTurn(h, turnId, before, seeded.today);
+      await traffic.settle();
+      const metrics = turnMetrics(
+        turn.expect,
+        record,
+        traffic.records.slice(fetchMark),
+      );
+      run.turns.push(metrics);
       run.tools.push(record.observation.toolNames);
-      if (record.failure !== null) {
+      const graded = turn.expect.expectFailure || hasFaults(scenario);
+      if (record.failure !== null && !graded) {
         run.status = "error";
         run.reasons.push(
           turnLabel(
@@ -77,7 +96,9 @@ async function runRepOnce(context: RepContext): Promise<RepRun> {
       const grade = gradeTurn(turn.expect, record.observation, resolve);
       run.unrequestedWrites += grade.unrequestedWrites;
       run.reasons.push(
-        ...grade.reasons.map((reason) => turnLabel(scenario, index, reason)),
+        ...[...replyNotes(turn.expect, metrics), ...grade.reasons].map(
+          (reason) => turnLabel(scenario, index, reason),
+        ),
       );
     }
     if (run.status === "pass" && run.reasons.length) run.status = "fail";
@@ -87,7 +108,12 @@ async function runRepOnce(context: RepContext): Promise<RepRun> {
       providerError(traffic, failuresBefore, shortError(String(error))),
     );
   }
+  traffic.disarm();
+  await traffic.settle();
   run.modelCalls = traffic.calls - callsBefore;
+  run.tokens = sumTokens(
+    traffic.records.slice(recordsBefore).map((record) => record.usage),
+  );
   return run;
 }
 
@@ -95,16 +121,19 @@ async function runRep(context: RepContext): Promise<RepResult> {
   const { config, traffic } = context;
   let attempts = 0;
   let modelCalls = 0;
+  let tokens = NO_TOKENS;
   for (;;) {
     attempts++;
     traffic.retryAfterMs = undefined;
     const run = await runRepOnce(context);
     modelCalls += run.modelCalls;
+    tokens = addTokens(tokens, run.tokens);
     const retry =
       run.status === "error" &&
       attempts <= config.retries &&
-      !traffic.dailyQuotaHit;
-    if (!retry) return { ...run, modelCalls, attempts };
+      !traffic.dailyQuotaHit &&
+      !hasFaults(context.scenario);
+    if (!retry) return { ...run, modelCalls, tokens, attempts };
     await sleep(traffic.retryAfterMs ?? config.backoffMs * attempts);
   }
 }
@@ -131,7 +160,12 @@ export async function evaluateScenario(
   if (problem) return skipped(scenario, problem);
   const plan = seedPlan(fixture, scenario);
   if (!plan.ok) return skipped(scenario, plan.reason);
-  const base = { id: scenario.id, series: scenario.series, title: scenario.title };
+  const base = {
+    id: scenario.id,
+    series: scenario.series,
+    title: scenario.title,
+    baseline: scenario.baseline,
+  };
   if (traffic.dailyQuotaHit) {
     return {
       ...base,

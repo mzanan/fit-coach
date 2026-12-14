@@ -1,4 +1,6 @@
 import { makeFunctionReference } from "convex/server";
+import { finalAnswerText } from "@/lib/ai/coachTurnParts";
+import { answerText } from "@/lib/coachTurnView";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { setup, type Harness } from "../testing/harness.fixture";
@@ -9,7 +11,7 @@ import type {
 } from "./observation.fixture";
 import type { SeedResult } from "./seed.fixture";
 import type { SeedPayload } from "./seedPlan.fixture";
-import { toolCallsOf } from "./traceChecks.fixture";
+import { lastStepOf, toolCallsOf, type LastStep } from "./traceChecks.fixture";
 
 const DRAIN_POLL_MS = 100;
 const DRAIN_MAX_POLLS = 3000;
@@ -21,9 +23,19 @@ const seedScenario = makeFunctionReference<
   SeedResult
 >("evals/seed.fixture:seedScenario");
 
+export interface TurnState {
+  outcome: string | null;
+  failure: string | null;
+  answerMs: number | null;
+}
+
 export interface TurnRecord {
   observation: TurnObservation;
   failure: string | null;
+  state: TurnState;
+  shownText: string;
+  steps: number;
+  lastStep: LastStep;
 }
 
 export async function startHarness(): Promise<Harness> {
@@ -140,6 +152,38 @@ function turnFailure(
   return turn.failure ?? `turn ${turn.outcome ?? "ended without an outcome"}`;
 }
 
+function turnState(
+  turn: {
+    startedAt: number;
+    endedAt?: number;
+    outcome?: string;
+    failure?: string;
+  } | null,
+): TurnState {
+  return {
+    outcome: turn?.outcome ?? null,
+    failure: turn?.failure ?? null,
+    answerMs:
+      turn?.endedAt === undefined ? null : turn.endedAt - turn.startedAt,
+  };
+}
+
+async function shownReply(
+  h: Harness,
+  turn: { threadId: string; runId?: string } | null,
+  replyText: string,
+): Promise<string> {
+  if (!turn?.runId) return replyText;
+  const views = await h.asA.query(api.coach.chat.turns, {
+    threadId: turn.threadId,
+  });
+  const view = views.find((candidate) => candidate.runId === turn.runId);
+  return answerText(
+    view && { ...view, receipts: "", notice: "", warning: "" },
+    replyText,
+  );
+}
+
 export async function observeTurn(
   h: Harness,
   turnId: Id<"coachTurns">,
@@ -148,13 +192,20 @@ export async function observeTurn(
 ): Promise<TurnRecord> {
   const turn = await h.t.run((ctx) => ctx.db.get("coachTurns", turnId));
   const data = await h.t.query(internal.coach.turns.finishData, { turnId });
+  const messages = data?.messages ?? [];
   return {
     failure: turnFailure(turn),
+    state: turnState(turn),
+    shownText: await shownReply(h, turn, finalAnswerText(messages)),
+    steps: messages.filter(
+      (stored) => stored.message?.role === "assistant",
+    ).length,
+    lastStep: lastStepOf(messages),
     observation: {
       today,
       meals: await liveMeals(h),
       changes: await newChanges(h, before),
-      toolNames: toolCallsOf(data?.messages ?? []),
+      toolNames: toolCallsOf(messages),
     },
   };
 }

@@ -1,8 +1,35 @@
+import type { TokenUsage } from "./providerResponse.fixture";
+import type { LastStep } from "./traceChecks.fixture";
 import type { Series } from "./types.fixture";
 
 export type RepStatus = "pass" | "fail" | "error";
 
 export type ScenarioStatus = RepStatus | "skip";
+
+export type TurnKind = "read" | "write";
+
+export interface FetchCounts {
+  main: number;
+  side: number;
+  other: number;
+  ok: number;
+  failed: number;
+  injected: number;
+  failedStatuses: (number | "network")[];
+}
+
+export interface TurnMetrics {
+  kind: TurnKind;
+  answered: boolean;
+  outcome: string | null;
+  failure: string | null;
+  answerMs: number | null;
+  steps: number;
+  lastStep: LastStep;
+  fetches: FetchCounts;
+  tokens: TokenUsage;
+  servedModels: string[];
+}
 
 export interface RepResult {
   status: RepStatus;
@@ -12,6 +39,8 @@ export interface RepResult {
   modelCalls: number;
   latencyMs: number;
   attempts: number;
+  turns: TurnMetrics[];
+  tokens: TokenUsage;
 }
 
 export interface ScenarioResult {
@@ -19,6 +48,7 @@ export interface ScenarioResult {
   series: Series;
   title: string;
   status: ScenarioStatus;
+  baseline?: string;
   note?: string;
   reps: RepResult[];
 }

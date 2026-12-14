@@ -41,6 +41,7 @@ describe.sequential("coach eval", () => {
       const result = await evaluateScenario(scenario, fixture, config, traffic);
       task.meta.evalResult = result;
       if (result.status === "skip") skip(result.note);
+      if (result.baseline) return;
       expect(result.status, scenarioReasons(result).join("; ")).toBe("pass");
     });
   }

@@ -8,6 +8,7 @@ import { J5_SCENARIOS } from "./j5Reads.fixture";
 import { J6_SCENARIOS } from "./j6Memory.fixture";
 import { J9_SCENARIOS } from "./j9Negatives.fixture";
 import { LIVE_SCENARIOS } from "./liveCases.fixture";
+import { R_SCENARIOS } from "./rRespond.fixture";
 
 export const SCENARIOS: Scenario[] = [
   ...D_SCENARIOS,
@@ -19,6 +20,7 @@ export const SCENARIOS: Scenario[] = [
   ...J6_SCENARIOS,
   ...J9_SCENARIOS,
   ...LIVE_SCENARIOS,
+  ...R_SCENARIOS,
 ];
 
 export function selectScenarios(only: readonly string[]): Scenario[] {
