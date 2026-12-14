@@ -63,10 +63,13 @@ export function withoutOwner<T extends { userId: Id<"users"> }>(
   );
 }
 
-export async function setup() {
+type ModuleLoaders = Record<string, () => Promise<unknown>>;
+
+export async function setup(extraModules: ModuleLoaders = {}) {
   const t = convexTest(schema, {
     ...modules,
     "./testing/wrapper.fixture.ts": () => import("./wrapper.fixture"),
+    ...extraModules,
   });
   agentTest.register(t);
   const asA = t.withIdentity(userA);

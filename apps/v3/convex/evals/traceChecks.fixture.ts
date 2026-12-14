@@ -1,0 +1,53 @@
+import type { TurnExpectation } from "./types.fixture";
+
+const RULE_TOOL = "update_rule";
+
+function expectsRule(expect: TurnExpectation): boolean {
+  return Boolean(
+    expect.tools?.includes(RULE_TOOL) ||
+      expect.anyTool?.includes(RULE_TOOL) ||
+      expect.allowed?.includes("userRules") ||
+      expect.required?.includes("userRules"),
+  );
+}
+
+export function traceNotes(
+  expect: TurnExpectation,
+  toolNames: readonly string[],
+): string[] {
+  const called = new Set(toolNames);
+  const notes: string[] = [];
+  for (const tool of expect.tools ?? []) {
+    if (!called.has(tool)) notes.push(`expected tool ${tool} not called`);
+  }
+  if (
+    expect.anyTool?.length &&
+    !expect.anyTool.some((tool) => called.has(tool))
+  ) {
+    notes.push(`none of ${expect.anyTool.join("/")} called`);
+  }
+  for (const tool of expect.forbidTools ?? []) {
+    if (called.has(tool)) notes.push(`forbidden tool ${tool} called`);
+  }
+  if (called.has(RULE_TOOL) && !expectsRule(expect)) {
+    notes.push("update_rule misuse");
+  }
+  return notes;
+}
+
+interface MessagePart {
+  type?: unknown;
+  toolName?: unknown;
+}
+
+export function toolCallsOf(
+  messages: readonly { message?: { content: unknown } }[],
+): string[] {
+  return messages.flatMap((stored) => {
+    const content = stored.message?.content;
+    if (!Array.isArray(content)) return [];
+    return (content as MessagePart[])
+      .filter((part) => part.type === "tool-call")
+      .map((part) => String(part.toolName));
+  });
+}

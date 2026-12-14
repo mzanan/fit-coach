@@ -28,6 +28,10 @@
     },
     "test": {
       "env": ["$TURBO_EXTENDS$", "WORKER_KEY", "MCP_KEY"]
+    },
+    "eval": {
+      "cache": false,
+      "env": ["EVAL_*"]
     }
   }
 }
