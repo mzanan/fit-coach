@@ -104,10 +104,13 @@ export interface TurnExpectation {
   maxSideFetches?: number;
   maxFailedFetches?: number;
   maxAnswerMs?: number;
+  maxSteps?: number;
+  maxMainFetchesAfterStop?: number;
 }
 
 export interface ScenarioTurn {
   user: string;
+  stopAfterMs?: number;
   expect: TurnExpectation;
 }
 
@@ -148,6 +151,8 @@ export interface FaultSpec {
   status: number;
   body: string;
   times?: number;
+  bodyPattern?: string;
+  contentType?: string;
 }
 
 export interface Scenario {
@@ -156,6 +161,7 @@ export interface Scenario {
   title: string;
   seed?: ScenarioSeed;
   faults?: FaultSpec[];
+  providers?: string[];
   baseline?: string;
   turns: ScenarioTurn[];
 }

@@ -7,6 +7,7 @@ import {
   sendTurn,
   sleep,
   startHarness,
+  stopDuringFirstStep,
 } from "./evalHarness.fixture";
 import type { FixtureData } from "./fixtureData.fixture";
 import { gradeTurn } from "./grade.fixture";
@@ -70,7 +71,20 @@ async function runRepOnce(context: RepContext): Promise<RepRun> {
       const before = await changeIds(h);
       const fetchMark = traffic.records.length;
       const started = Date.now();
+      let sent = false;
+      const stopping =
+        turn.stopAfterMs === undefined
+          ? null
+          : stopDuringFirstStep(
+              h,
+              traffic,
+              fetchMark,
+              turn.stopAfterMs,
+              () => sent,
+            );
       const turnId = await sendTurn(h, turn.user);
+      sent = true;
+      const stopMark = stopping ? await stopping : null;
       run.latencyMs += Date.now() - started;
       const record = await observeTurn(h, turnId, before, seeded.today);
       await traffic.settle();
@@ -78,7 +92,13 @@ async function runRepOnce(context: RepContext): Promise<RepRun> {
         turn.expect,
         record,
         traffic.records.slice(fetchMark),
+        stopMark === null ? null : traffic.records.slice(stopMark),
       );
+      if (stopping && stopMark === null) {
+        run.reasons.push(
+          turnLabel(scenario, index, "stop never sent: no main call started"),
+        );
+      }
       run.turns.push(metrics);
       run.tools.push(record.observation.toolNames);
       const graded = turn.expect.expectFailure || hasFaults(scenario);
@@ -158,6 +178,12 @@ export async function evaluateScenario(
   if (!fixture) return skipped(scenario, "EVAL_FIXTURE_DIR is not set");
   const problem = configProblem(config);
   if (problem) return skipped(scenario, problem);
+  if (scenario.providers && !scenario.providers.includes(config.provider)) {
+    return skipped(
+      scenario,
+      `runs only on ${scenario.providers.join(", ")}`,
+    );
+  }
   const plan = seedPlan(fixture, scenario);
   if (!plan.ok) return skipped(scenario, plan.reason);
   const base = {

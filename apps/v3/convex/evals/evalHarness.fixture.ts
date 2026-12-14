@@ -9,6 +9,7 @@ import type {
   MealRow,
   TurnObservation,
 } from "./observation.fixture";
+import type { ProviderTraffic } from "./providerTraffic.fixture";
 import type { SeedResult } from "./seed.fixture";
 import type { SeedPayload } from "./seedPlan.fixture";
 import { lastStepOf, toolCallsOf, type LastStep } from "./traceChecks.fixture";
@@ -16,6 +17,8 @@ import { lastStepOf, toolCallsOf, type LastStep } from "./traceChecks.fixture";
 const DRAIN_POLL_MS = 100;
 const DRAIN_MAX_POLLS = 3000;
 const APPROVAL_ROUNDS_MAX = 3;
+const STOP_POLL_MS = 20;
+const STOP_WAIT_MAX_MS = 60_000;
 
 const seedScenario = makeFunctionReference<
   "mutation",
@@ -104,6 +107,28 @@ export async function sendTurn(
     await drain(h, turnId);
   }
   return turnId;
+}
+
+export async function stopDuringFirstStep(
+  h: Harness,
+  traffic: ProviderTraffic,
+  fetchMark: number,
+  afterMs: number,
+  turnDone: () => boolean,
+): Promise<number | null> {
+  const deadline = Date.now() + STOP_WAIT_MAX_MS;
+  while (Date.now() < deadline && !turnDone()) {
+    const started = traffic.records
+      .slice(fetchMark)
+      .some((record) => record.kind === "main");
+    if (started) {
+      await sleep(afterMs);
+      await h.asA.mutation(api.coach.chat.stop, {});
+      return traffic.records.length;
+    }
+    await sleep(STOP_POLL_MS);
+  }
+  return null;
 }
 
 export async function changeIds(h: Harness): Promise<Set<string>> {

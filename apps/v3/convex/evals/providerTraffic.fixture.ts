@@ -26,6 +26,7 @@ export interface FetchRecord {
 
 interface ArmedFault {
   spec: FaultSpec;
+  pattern: RegExp | null;
   left: number;
 }
 
@@ -49,7 +50,7 @@ function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
 function faultResponse(spec: FaultSpec): Response {
   return new Response(spec.body, {
     status: spec.status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": spec.contentType ?? "application/json" },
   });
 }
 
@@ -67,8 +68,14 @@ export function trackProviderTraffic(): ProviderTraffic {
   let armed: ArmedFault[] = [];
   const pending = new Set<Promise<void>>();
 
-  const takeFault = (kind: FetchKind): FaultSpec | null => {
-    const fault = armed.find((entry) => entry.spec.match === kind && entry.left > 0);
+  const takeFault = (kind: FetchKind, body: unknown): FaultSpec | null => {
+    const text = typeof body === "string" ? body : "";
+    const fault = armed.find(
+      (entry) =>
+        entry.spec.match === kind &&
+        entry.left > 0 &&
+        (!entry.pattern || entry.pattern.test(text)),
+    );
     if (!fault) return null;
     fault.left--;
     return fault.spec;
@@ -83,6 +90,7 @@ export function trackProviderTraffic(): ProviderTraffic {
     arm: (faults) => {
       armed = faults.map((spec) => ({
         spec,
+        pattern: spec.bodyPattern ? new RegExp(spec.bodyPattern) : null,
         left: spec.times ?? 1,
       }));
     },
@@ -121,11 +129,13 @@ export function trackProviderTraffic(): ProviderTraffic {
       usage: NO_TOKENS,
     };
     traffic.records.push(record);
-    const fault = takeFault(record.kind);
+    const fault = takeFault(record.kind, init?.body);
     if (fault) {
       record.injected = true;
       record.status = fault.status;
-      traffic.failures.push(`${fault.status} injected`);
+      if (isFailureStatus(fault.status)) {
+        traffic.failures.push(`${fault.status} injected`);
+      }
       return faultResponse(fault);
     }
     try {

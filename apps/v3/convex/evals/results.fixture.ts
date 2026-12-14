@@ -27,6 +27,7 @@ export interface TurnMetrics {
   steps: number;
   lastStep: LastStep;
   fetches: FetchCounts;
+  mainFetchesAfterStop: number | null;
   tokens: TokenUsage;
   servedModels: string[];
 }

@@ -38,6 +38,36 @@ const RATE_LIMIT_BODY = JSON.stringify({
   },
 });
 
+const AFTER_LOG_MEAL =
+  '"functionCall":\\{[^{]*"name":"log_meal"|"name":"log_meal","arguments"|"type":"tool_use"[^}]*"name":"log_meal"';
+
+const TOOLS_ENABLED = '"mode":"AUTO"';
+
+const CANNED_TOOL_CALL = `data: ${JSON.stringify({
+  candidates: [
+    {
+      content: {
+        role: "model",
+        parts: [
+          {
+            functionCall: {
+              name: "memory",
+              args: { command: "view", path: "/memories" },
+            },
+            thoughtSignature: "skip_thought_signature_validator",
+          },
+        ],
+      },
+      finishReason: "STOP",
+      index: 0,
+    },
+  ],
+  usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+  modelVersion: "eval-canned",
+})}\n\n`;
+
+const STOP_AFTER_FIRST_CALL_MS = 300;
+
 const SEEDED_DAY: SeedMeal[] = [
   { item: ITEM.desayunoFijoGym, category: "breakfast", dayOffset: 0 },
   { item: ITEM.mesalaJazmin, category: "lunch", dayOffset: 0 },
@@ -86,6 +116,24 @@ export const R_SCENARIOS: Scenario[] = [
     turns: [{ user: LOG_MESSAGE, expect: ABSORBED_BLIP }],
   },
   {
+    id: "R-04-blip-after-write",
+    series: "R",
+    title: "A 503 on the step after log_meal: one meal row, a reply shown",
+    faults: [
+      { ...mainFault(503, OVERLOADED_BODY), bodyPattern: AFTER_LOG_MEAL },
+    ],
+    turns: [
+      {
+        user: LOG_MESSAGE,
+        expect: {
+          ...LOGGED_EGGS,
+          counts: [{ category: "breakfast", count: 1 }],
+          maxFailedFetches: 1,
+        },
+      },
+    ],
+  },
+  {
     id: "R-05-provider-down",
     series: "R",
     title: "Every main call 503: a failure text, retry offered, bounded time",
@@ -128,5 +176,42 @@ export const R_SCENARIOS: Scenario[] = [
     title: "One 429 with a retry delay on the first main call is absorbed",
     faults: [mainFault(429, RATE_LIMIT_BODY)],
     turns: [{ user: LOG_MESSAGE, expect: ABSORBED_BLIP }],
+  },
+  {
+    id: "R-08-step-cap",
+    series: "R",
+    title: "A model that calls a tool on every step still ends with a reply",
+    baseline:
+      "spec T8: step 8 may be a tool call, which ends the turn with no reply",
+    providers: ["google"],
+    faults: [
+      {
+        match: "main",
+        status: 200,
+        body: CANNED_TOOL_CALL,
+        contentType: "text/event-stream",
+        bodyPattern: TOOLS_ENABLED,
+        times: EVERY_CALL,
+      },
+    ],
+    turns: [{ user: READ_MESSAGE, expect: { noWrite: true, maxSteps: 8 } }],
+  },
+  {
+    id: "R-09-stop-mid-turn",
+    series: "R",
+    title: "Stop during the first step: stopped, no write, the next turn answers",
+    turns: [
+      {
+        user: LOG_MESSAGE,
+        stopAfterMs: STOP_AFTER_FIRST_CALL_MS,
+        expect: {
+          noWrite: true,
+          expectFailure: true,
+          outcome: "stopped",
+          maxMainFetchesAfterStop: 0,
+        },
+      },
+      { user: READ_MESSAGE, expect: { noWrite: true } },
+    ],
   },
 ];

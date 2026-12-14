@@ -60,6 +60,7 @@ export function turnMetrics(
   expect: TurnExpectation,
   record: TurnRecord,
   records: readonly FetchRecord[],
+  afterStop: readonly FetchRecord[] | null = null,
 ): TurnMetrics {
   return {
     kind: turnKind(expect),
@@ -70,6 +71,9 @@ export function turnMetrics(
     steps: record.steps,
     lastStep: record.lastStep,
     fetches: fetchCounts(records),
+    mainFetchesAfterStop: afterStop
+      ? afterStop.filter((entry) => entry.kind === "main").length
+      : null,
     tokens: sumTokens(records.map((entry) => entry.usage)),
     servedModels: servedModelsOf(records),
   };
@@ -121,5 +125,11 @@ export function replyNotes(
     ...overBudget("side fetches", fetches.side, expect.maxSideFetches),
     ...overBudget("failed fetches", fetches.failed, expect.maxFailedFetches),
     ...overBudget("answer ms", metrics.answerMs, expect.maxAnswerMs),
+    ...overBudget("steps", metrics.steps, expect.maxSteps),
+    ...overBudget(
+      "main fetches after stop",
+      metrics.mainFetchesAfterStop,
+      expect.maxMainFetchesAfterStop,
+    ),
   ];
 }
