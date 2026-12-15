@@ -19,9 +19,21 @@ export interface EvalConfig {
 
 type Env = Record<string, string | undefined>;
 
-function positiveInt(value: string | undefined, fallback: number): number {
+function intSetting(
+  env: Env,
+  name: string,
+  fallback: number,
+  min: number,
+): number {
+  const value = env[name];
+  if (value === undefined || value.trim() === "") return fallback;
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+  if (!Number.isInteger(parsed) || parsed < min) {
+    throw new Error(
+      `${name} must be an integer of at least ${min}, got "${value}"`,
+    );
+  }
+  return parsed;
 }
 
 export function readEvalConfig(env: Env): EvalConfig {
@@ -30,14 +42,14 @@ export function readEvalConfig(env: Env): EvalConfig {
     model: env.EVAL_MODEL ?? "",
     reasoningEffort: env.EVAL_REASONING_EFFORT ?? "low",
     hasKey: Boolean(env.EVAL_API_KEY),
-    reps: Math.max(1, positiveInt(env.EVAL_REPS, 3)),
+    reps: intSetting(env, "EVAL_REPS", 3, 1),
     only: (env.EVAL_ONLY ?? "")
       .split(",")
       .map((term) => term.trim())
       .filter(Boolean),
-    retries: positiveInt(env.EVAL_RETRIES, 2),
-    backoffMs: positiveInt(env.EVAL_BACKOFF_MS, 30_000),
-    turnGapMs: positiveInt(env.EVAL_TURN_GAP_MS, 0),
+    retries: intSetting(env, "EVAL_RETRIES", 2, 0),
+    backoffMs: intSetting(env, "EVAL_BACKOFF_MS", 30_000, 0),
+    turnGapMs: intSetting(env, "EVAL_TURN_GAP_MS", 0, 0),
   };
 }
 

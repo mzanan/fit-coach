@@ -23,7 +23,7 @@ import { seedPlan, type SeedPayload } from "./seedPlan.fixture";
 import { replyNotes, turnMetrics } from "./turnMetrics.fixture";
 import type { Scenario } from "./types.fixture";
 
-type RepRun = Omit<RepResult, "attempts">;
+type RepRun = Omit<RepResult, "attempts" | "retriedFailures">;
 
 interface RepContext {
   scenario: Scenario;
@@ -142,18 +142,25 @@ async function runRep(context: RepContext): Promise<RepResult> {
   let attempts = 0;
   let modelCalls = 0;
   let tokens = NO_TOKENS;
+  const retriedFailures: string[] = [];
   for (;;) {
     attempts++;
     traffic.retryAfterMs = undefined;
+    const failuresBefore = traffic.failures.length;
     const run = await runRepOnce(context);
     modelCalls += run.modelCalls;
     tokens = addTokens(tokens, run.tokens);
+    const providerFailed = traffic.failures.length > failuresBefore;
     const retry =
       run.status === "error" &&
+      providerFailed &&
       attempts <= config.retries &&
       !traffic.dailyQuotaHit &&
       !hasFaults(context.scenario);
-    if (!retry) return { ...run, modelCalls, tokens, attempts };
+    if (!retry) {
+      return { ...run, modelCalls, tokens, attempts, retriedFailures };
+    }
+    retriedFailures.push(...run.reasons);
     await sleep(traffic.retryAfterMs ?? config.backoffMs * attempts);
   }
 }
@@ -179,10 +186,7 @@ export async function evaluateScenario(
   const problem = configProblem(config);
   if (problem) return skipped(scenario, problem);
   if (scenario.providers && !scenario.providers.includes(config.provider)) {
-    return skipped(
-      scenario,
-      `runs only on ${scenario.providers.join(", ")}`,
-    );
+    return skipped(scenario, `runs only on ${scenario.providers.join(", ")}`);
   }
   const plan = seedPlan(fixture, scenario);
   if (!plan.ok) return skipped(scenario, plan.reason);

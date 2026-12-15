@@ -40,6 +40,7 @@ export interface RepResult {
   modelCalls: number;
   latencyMs: number;
   attempts: number;
+  retriedFailures: string[];
   turns: TurnMetrics[];
   tokens: TokenUsage;
 }
@@ -69,7 +70,10 @@ export function passCount(result: ScenarioResult): number {
 export function scenarioReasons(result: ScenarioResult): string[] {
   if (result.note) return [result.note];
   const reasons = result.reps.flatMap((rep, index) =>
-    rep.reasons.map((reason) =>
+    [
+      ...rep.retriedFailures.map((failure) => `retried after: ${failure}`),
+      ...rep.reasons,
+    ].map((reason) =>
       result.reps.length > 1 ? `r${index + 1} ${reason}` : reason,
     ),
   );
