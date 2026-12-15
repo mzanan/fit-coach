@@ -78,16 +78,13 @@ export function useCoachChat() {
     [sendTurn],
   );
 
-  const ask = useCallback(
-    async () => {
-      const asked = question.trim();
-      if (loading) return;
-      if (!asked && view.bubbles.length) return;
-      setQuestion("");
-      await submit({ question: asked || undefined });
-    },
-    [question, loading, view.bubbles.length, submit],
-  );
+  const ask = useCallback(async () => {
+    const asked = question.trim();
+    if (loading) return;
+    if (!asked && view.bubbles.length) return;
+    setQuestion("");
+    await submit({ question: asked || undefined });
+  }, [question, loading, view.bubbles.length, submit]);
 
   const decide = useCallback(
     async (approved: boolean) => {

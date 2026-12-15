@@ -292,7 +292,6 @@ describe("coach chat on Convex", () => {
     expect(turns.map((turn) => turn.outcome)).toEqual(["answered", "replaced"]);
   });
 
-
   it("hides the prompt of an empty question", async () => {
     const h = await setup();
     queue(answer("Here is your day."));
