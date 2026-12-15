@@ -16,7 +16,9 @@ import { closeDayInput, setTargetsInput } from "@/lib/ai/coachToolSpecs";
 import type { CoachLiveView } from "@/lib/coachLive";
 import type { CoachApprovalView, CoachTurnView } from "@/lib/coachTurnView";
 import { CLOSE_DAY_TOOL, SET_TARGETS_TOOL } from "@/lib/constants";
+import { formatDayLabel } from "@/lib/dates";
 import { UNDO_FAILURES, UNDONE_NOTE } from "@/lib/undoText";
+import { resolveWriteDay } from "@/lib/writeDay";
 import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -141,10 +143,17 @@ export const live = userQuery({
   },
 });
 
-function parsedSummary(raw: string | undefined) {
+function parsedSummary(
+  raw: string | undefined,
+  today: string,
+): CoachTurnView["daySummary"] {
   if (!raw) return undefined;
   try {
-    return JSON.parse(raw) as CoachTurnView["daySummary"];
+    const summary = JSON.parse(raw) as NonNullable<CoachTurnView["daySummary"]>;
+    if (!Array.isArray(summary?.lines)) return undefined;
+    return summary.day
+      ? { ...summary, dayLabel: formatDayLabel(summary.day, today) }
+      : summary;
   } catch {
     return undefined;
   }
@@ -159,6 +168,7 @@ export const turns = userQuery({
       .withIndex("by_thread_order", (q) => q.eq("threadId", threadId))
       .order("desc")
       .take(TURN_VIEW_LIMIT);
+    const today = coachToday(await getProfile(ctx, ctx.user._id));
     return rows.flatMap((turn) =>
       turn.order === undefined || !turn.runId
         ? []
@@ -175,7 +185,7 @@ export const turns = userQuery({
               warning: turn.warning ?? "",
               failure: turn.failure ?? null,
               learned: turn.learned ?? [],
-              daySummary: parsedSummary(turn.daySummary),
+              daySummary: parsedSummary(turn.daySummary, today),
               undone: turn.undoneAt !== undefined,
             },
           ],
@@ -190,35 +200,37 @@ export const approval = userQuery({
     const calls = await pendingApprovals(ctx, threadId);
     if (!calls.length) return null;
     const today = coachToday(await getProfile(ctx, ctx.user._id));
-    const dayRow = await findDay(ctx.db, ctx.user._id, today);
-    const previews = calls.flatMap((call): CoachApprovalView["previews"] => {
+    const previews: CoachApprovalView["previews"] = [];
+    for (const call of calls) {
       if (call.toolName === CLOSE_DAY_TOOL) {
         const parsed = closeDayInput.safeParse(call.input);
-        if (!parsed.success) return [];
-        return [
-          {
-            toolName: CLOSE_DAY_TOOL,
-            day: today,
-            steps: parsed.data.steps,
-            notes: parsed.data.notes || dayRow?.notes || null,
-            previousSteps: dayRow?.steps ?? null,
-            toolCallId: call.toolCallId,
-          },
-        ];
+        if (!parsed.success) continue;
+        const target = resolveWriteDay(parsed.data.day, today);
+        if (!target.ok) continue;
+        const dayRow = await findDay(ctx.db, ctx.user._id, target.day);
+        previews.push({
+          toolName: CLOSE_DAY_TOOL,
+          day: target.day,
+          dayLabel: formatDayLabel(target.day, today),
+          steps: parsed.data.steps,
+          notes:
+            parsed.data.notes === ""
+              ? null
+              : (parsed.data.notes ?? dayRow?.notes ?? null),
+          previousSteps: dayRow?.steps ?? null,
+          toolCallId: call.toolCallId,
+        });
       }
       if (call.toolName === SET_TARGETS_TOOL) {
         const parsed = setTargetsInput.safeParse(call.input);
-        if (!parsed.success) return [];
-        return [
-          {
-            toolName: SET_TARGETS_TOOL,
-            ...parsed.data,
-            toolCallId: call.toolCallId,
-          },
-        ];
+        if (!parsed.success) continue;
+        previews.push({
+          toolName: SET_TARGETS_TOOL,
+          ...parsed.data,
+          toolCallId: call.toolCallId,
+        });
       }
-      return [];
-    });
+    }
     return {
       approvalIds: calls.map((call) => call.approvalId),
       previews,

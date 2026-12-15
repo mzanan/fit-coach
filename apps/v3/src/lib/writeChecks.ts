@@ -58,4 +58,4 @@ export function measurementJumpCheck(type: string, previous: number, value: numb
 }
 
 export const CLOSED_DAY_NOTE =
-  "Today was already closed; this entry was still saved and the day's totals changed. Mention it to the user.";
+  "That day was already closed; this entry was still saved and that day's totals changed. Mention it to the user.";

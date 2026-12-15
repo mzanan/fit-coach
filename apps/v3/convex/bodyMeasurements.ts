@@ -5,18 +5,13 @@ import {
   measurementsFormInput,
   measurementTypeSchema,
 } from "@/lib/bodyInputs";
-import { todayLogicalDay } from "@/lib/dates";
 import { userMutation, userQuery, userWrite } from "./functions";
 import { latestMeasurement } from "./model/body";
 import { parseInput } from "./model/validate";
-import { dayConfigOf, getProfile } from "./model/profiles";
+import { todayOfUser, writeDayOf } from "./model/profiles";
 import { writeOnce } from "./model/receipts";
 import { isLive } from "./model/tombstones";
 import type { UserMutationCtx } from "./model/writeContext";
-
-async function todayOf(ctx: UserMutationCtx): Promise<string> {
-  return todayLogicalDay(dayConfigOf(await getProfile(ctx, ctx.user._id)));
-}
 
 async function insertMeasurement(
   ctx: UserMutationCtx,
@@ -36,17 +31,22 @@ async function insertMeasurement(
 
 export const logWrite = userWrite({
   args: {
+    day: v.optional(v.string()),
     type: v.string(),
     value: v.optional(v.union(v.number(), v.null())),
     idempotencyKey: v.optional(v.string()),
   },
-  handler: async (ctx, { idempotencyKey, ...args }) => {
+  handler: async (ctx, { idempotencyKey, day, ...args }) => {
     const input = parseInput(measurementInput, args);
+    const logicalDay = await writeDayOf(ctx, ctx.user._id, day);
     return await writeOnce(
       ctx,
-      { idempotencyKey, tool: "log_measurement", input },
-      async () =>
-        insertMeasurement(ctx, input.type, input.value, await todayOf(ctx)),
+      {
+        idempotencyKey,
+        tool: "log_measurement",
+        input: { ...input, day: logicalDay },
+      },
+      async () => insertMeasurement(ctx, input.type, input.value, logicalDay),
     );
   },
 });
@@ -60,7 +60,7 @@ export const logMeasurements = userMutation({
   },
   handler: async (ctx, args) => {
     const { waist, weight } = parseInput(measurementsFormInput, args);
-    const today = await todayOf(ctx);
+    const today = await todayOfUser(ctx, ctx.user._id);
     if (waist != null) await insertMeasurement(ctx, "waist", waist, today);
     if (weight != null) await insertMeasurement(ctx, "weight", weight, today);
   },

@@ -76,6 +76,7 @@ export interface LogMeasurementPreview {
 export interface CloseDayPreview {
   toolName: typeof CLOSE_DAY_TOOL;
   day: string;
+  dayLabel: string;
   steps: number;
   notes: string | null;
   previousSteps: number | null;

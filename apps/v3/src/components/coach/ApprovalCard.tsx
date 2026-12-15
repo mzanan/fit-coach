@@ -147,7 +147,9 @@ function FatigueItem({ preview }: { preview: LogFatiguePreview }) {
 function CloseDayItem({ preview }: { preview: CloseDayPreview }) {
   return (
     <div className="space-y-1">
-      <p className="text-body font-medium">Close day: {preview.steps} steps</p>
+      <p className="text-body font-medium">
+        {preview.dayLabel}: {preview.steps} steps
+      </p>
       {preview.notes ? (
         <p className="text-meta text-muted-foreground">{preview.notes}</p>
       ) : null}

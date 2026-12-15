@@ -299,7 +299,11 @@ export const logFromCatalogWrite = userWrite({
     const input = parseInput(logMealInput, args.input);
     return await writeOnce(
       ctx,
-      { idempotencyKey: args.idempotencyKey, tool: "log_meal", input },
+      {
+        idempotencyKey: args.idempotencyKey,
+        tool: "log_meal",
+        input: { ...input, day },
+      },
       async () => {
         const resolved = await resolveCatalogMeal(ctx.db, ctx.user._id, {
           itemId: args.override?.itemId ?? input.item_id,
@@ -354,7 +358,7 @@ export const logEstimatedWrite = userWrite({
       {
         idempotencyKey: args.idempotencyKey,
         tool: "log_estimated_meal",
-        input,
+        input: { ...input, day },
       },
       async () => {
         const basedOn = input.based_on_item_id

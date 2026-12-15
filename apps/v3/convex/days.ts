@@ -66,13 +66,18 @@ export const closeWrite = userWrite({
       {
         idempotencyKey: args.idempotencyKey,
         tool: "close_day",
-        input: { steps: input.steps, notes: input.notes ?? null },
+        input: {
+          day: input.day,
+          steps: input.steps,
+          notes: input.notes,
+        },
       },
       async () => {
         const day = await ensureDay(ctx, input.day);
         await ctx.db.patch("days", day._id, {
           steps: input.steps ?? undefined,
-          notes: input.notes || undefined,
+          notes:
+            input.notes === undefined ? day.notes : input.notes || undefined,
           ...(day.closedAt ? {} : { closedAt: Date.now() }),
         });
         const saved = await findDay(ctx.db, ctx.user._id, input.day);

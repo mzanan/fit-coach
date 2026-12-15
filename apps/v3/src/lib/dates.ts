@@ -1,4 +1,10 @@
-import { addDays, format, parseISO, subHours } from "date-fns";
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  parseISO,
+  subHours,
+} from "date-fns";
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 
 import {
@@ -46,6 +52,10 @@ export function shiftDay(day: string, deltaDays: number): string {
   return format(addDays(parseISO(day), deltaDays), "yyyy-MM-dd");
 }
 
+export function daysBetween(from: string, to: string): number {
+  return differenceInCalendarDays(parseISO(to), parseISO(from));
+}
+
 export function weekdayOf(day: string): number {
   return parseISO(day).getDay();
 }
@@ -60,7 +70,15 @@ export function daysSinceMonday(day: string): number {
   return (weekday + 6) % 7;
 }
 
-export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export const WEEKDAY_LABELS = [
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+] as const;
 
 export function shortDay(iso: string): string {
   const d = new Date(`${iso}T12:00:00Z`);
