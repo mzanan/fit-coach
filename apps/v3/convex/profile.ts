@@ -140,10 +140,10 @@ export const updateDiningMode = userMutation({
 
 export const updateSettings = userMutation({
   args: {
-    sex: v.string(),
+    sex: v.union(v.string(), v.null()),
     birthYear: v.union(v.number(), v.null()),
     heightCm: v.union(v.number(), v.null()),
-    timezone: v.string(),
+    timezone: v.union(v.string(), v.null()),
     dayCutoffHour: v.number(),
   },
   handler: async (ctx, args) => {
@@ -155,10 +155,10 @@ export const updateSettings = userMutation({
       day_cutoff_hour: args.dayCutoffHour,
     });
     await patchProfile(ctx, {
-      sex: settings.sex,
+      sex: settings.sex ?? undefined,
       birthYear: settings.birth_year ?? undefined,
       heightCm: settings.height_cm ?? undefined,
-      timezone: settings.timezone,
+      timezone: settings.timezone ?? undefined,
       dayCutoffHour: settings.day_cutoff_hour,
     });
   },

@@ -120,7 +120,27 @@ describe("profile", () => {
         timezone: "Mars/Base",
         dayCutoffHour: 4,
       }),
-    ).rejects.toThrow("Use a valid timezone name");
+    ).rejects.toThrow("Use a valid IANA timezone name");
+    await expect(
+      h.asA.mutation(api.profile.updateSettings, {
+        sex: null,
+        birthYear: new Date().getFullYear() + 1,
+        heightCm: null,
+        timezone: null,
+        dayCutoffHour: 4,
+      }),
+    ).rejects.toThrow("Birth year cannot be in the future.");
+    await h.asA.mutation(api.profile.updateSettings, {
+      sex: null,
+      birthYear: null,
+      heightCm: 172,
+      timezone: null,
+      dayCutoffHour: 4,
+    });
+    const cleared = await h.asA.query(api.profile.get, {});
+    expect(cleared).toMatchObject({ heightCm: 172 });
+    expect(cleared?.sex).toBeUndefined();
+    expect(cleared?.timezone).toBeUndefined();
   });
 
   it("stores a detected chat language only when none is set", async () => {

@@ -46,13 +46,15 @@ export function MealPicker({
       <EmptyState
         size="sm"
         title="Nothing saved yet"
-        body="Enter a meal manually or build a bowl. Anything you log shows up here next time."
+        body="Enter a meal manually. Anything you log shows up here next time."
       />
     );
   }
 
   const noMatches =
-    query.trim() !== "" && recentItems.length === 0 && catalogItems.length === 0;
+    query.trim() !== "" &&
+    recentItems.length === 0 &&
+    catalogItems.length === 0;
 
   return (
     <div>
@@ -100,7 +102,9 @@ export function MealPicker({
 
           {catalogItems.length > 0 ? (
             <div className="mt-4">
-              <p className="eyebrow sticky top-0 z-10 bg-card py-2">All saved</p>
+              <p className="eyebrow sticky top-0 z-10 bg-card py-2">
+                All saved
+              </p>
               <Surface list>
                 {catalogItems.map((item) => (
                   <MealPickerRow

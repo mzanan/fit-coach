@@ -50,6 +50,10 @@ export async function coachPromptData(
   return {
     today,
     profile: {
+      timezone: profile?.timezone ?? null,
+      sex: profile?.sex ?? null,
+      birth_year: profile?.birthYear ?? null,
+      height_cm: profile?.heightCm ?? null,
       dining_mode: profile?.diningMode ?? null,
       coach_rules: profile?.coachRules ?? null,
       summary_rules: profile?.summaryRules ?? null,

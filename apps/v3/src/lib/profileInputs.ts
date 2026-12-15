@@ -30,16 +30,24 @@ export const diningModeInput = z.object({
 });
 
 export const profileSettingsInput = z.object({
-  sex: z.enum(["male", "female"]),
-  birth_year: z.number().int().min(1900).max(2100).nullable(),
+  sex: z.enum(["male", "female"]).nullable(),
+  birth_year: z
+    .number()
+    .int()
+    .min(1900)
+    .refine(
+      (year) => year <= new Date().getFullYear(),
+      "Birth year cannot be in the future.",
+    )
+    .nullable(),
   height_cm: z.number().min(0).max(300).nullable(),
   timezone: z
     .string()
-    .min(1)
     .refine(
       isValidTimezone,
-      "Use a valid timezone name, like Asia/Ho_Chi_Minh.",
-    ),
+      "Use a valid IANA timezone name, like America/New_York.",
+    )
+    .nullable(),
   day_cutoff_hour: z.number().int().min(0).max(12),
 });
 

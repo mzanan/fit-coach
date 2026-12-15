@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { api } from "../../_generated/api";
 import type { IsolationCases } from "../isolation.fixture";
-import { createItem, itemOf } from "../mealData.fixture";
+import { createComposableBowl, createItem, itemOf } from "../mealData.fixture";
 import { componentKey } from "../embeddedKeys.fixture";
 
 const component = {
@@ -13,11 +13,7 @@ const component = {
 };
 
 async function bowlOfA(h: Parameters<IsolationCases[string]>[0]) {
-  const bowl = (await h.asA.query(api.catalog.list, {})).find(
-    (item) => item.isComposable,
-  );
-  if (!bowl) throw new Error("seed has no composable item");
-  return bowl;
+  return await createComposableBowl(h);
 }
 
 export const isolationCases: IsolationCases = {

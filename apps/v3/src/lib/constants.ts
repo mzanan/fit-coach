@@ -87,7 +87,7 @@ export const TARGET_BOUNDS = {
   calories_rest: { min: 1, max: 10000 },
 } as const;
 
-export const TIMEZONE_DEFAULT = "Asia/Ho_Chi_Minh";
+export const TIMEZONE_DEFAULT = "UTC";
 export const DAY_CUTOFF_DEFAULT = 4;
 
 export const BODY_SEGMENTS = [

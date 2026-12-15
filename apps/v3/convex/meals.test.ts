@@ -3,6 +3,7 @@ import { api } from "./_generated/api";
 import { setup } from "./testing/harness.fixture";
 import {
   addMeal,
+  createComposableBowl,
   createItem,
   DAY,
   dayOf,
@@ -92,9 +93,7 @@ describe("meal writes keep mealCount and timesLogged in step", () => {
 
   it("adds a composable meal from the picked components", async () => {
     const h = await setup();
-    const items = await h.asA.query(api.catalog.list, {});
-    const bowl = items.find((item) => item.isComposable);
-    if (!bowl) throw new Error("seed has no composable item");
+    const bowl = await createComposableBowl(h);
     const oily = bowl.components.find(
       (component) => component.fatQuality === "oily",
     );

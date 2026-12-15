@@ -1,7 +1,12 @@
 import { expect } from "vitest";
 import { api } from "../../_generated/api";
 import type { IsolationCases } from "../isolation.fixture";
-import { addMeal, createItem, DAY } from "../mealData.fixture";
+import {
+  addMeal,
+  createComposableBowl,
+  createItem,
+  DAY,
+} from "../mealData.fixture";
 
 const manual = {
   name: "a-secret",
@@ -87,10 +92,7 @@ export const isolationCases: IsolationCases = {
     ).toMatchObject({ ok: false });
   },
   "meals:addComposable": async (h) => {
-    const bowl = (await h.asA.query(api.catalog.list, {})).find(
-      (item) => item.isComposable,
-    );
-    if (!bowl) throw new Error("seed has no composable item");
+    const bowl = await createComposableBowl(h);
     await expect(
       h.asB.mutation(api.meals.addComposable, {
         itemId: bowl._id,

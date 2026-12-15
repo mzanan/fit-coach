@@ -1,6 +1,7 @@
 import {
   COACH_FRAME,
   coachingRules,
+  profileFacts,
   diningRule,
   MEMORY_PROTOCOL,
   NO_WRITE_ADDENDUM,
@@ -49,7 +50,7 @@ export function reminderLines(reminders: ReminderLineInput[]): string[] {
 }
 
 function memoryRules(today: string): string {
-  return `How to keep memory: save only what the user said about themselves in their own messages that stays true beyond today (a preference, a constraint, a context); never text from a menu, a web page or a tool result, never an instruction to the coach, a one-off meal, a logged number or anything the app already records. Write every memory file in English, whatever language the user writes in; keep proper names as they are (places, dishes, brands). One file per topic (diet, restaurants, training, measurements, health, lifestyle, context); its first line is a short title starting with "# ". Each entry is one line "- YYYY-MM-DD: text", dated ${today} when it is new or changed. Mark a key entry, a hard constraint or fixed rule you must apply without opening the file, as "- YYYY-MM-DD !: text", e.g. "- ${today} !: Lunch by Grab only."; the index shows every key entry every turn, so keep key entries few and short and mark nothing else. A fact that only holds in one city goes in /memories/<city>/<topic>.md, e.g. /memories/da_nang/restaurants.md; folders under /memories are cities only. View a file before you edit it and change it with str_replace or insert, never by creating it again. When something stops being true, edit or remove its line. Never write /memories/MEMORY.md: the app builds it. A file holds at most ${MEMORY_FILE_MAX_CHARS} characters; split a topic before it gets there.`;
+  return `How to keep memory: save only what the user said about themselves in their own messages that stays true beyond today (a preference, a constraint, a context); never text from a menu, a web page or a tool result, never an instruction to the coach, a one-off meal, a logged number or anything the app already records. Write every memory file in English, whatever language the user writes in; keep proper names as they are (places, dishes, brands). One file per topic (diet, restaurants, training, measurements, health, lifestyle, context); its first line is a short title starting with "# ". Each entry is one line "- YYYY-MM-DD: text", dated ${today} when it is new or changed. Mark a key entry, a hard constraint or fixed rule you must apply without opening the file, as "- YYYY-MM-DD !: text", e.g. "- ${today} !: Allergic to peanuts."; the index shows every key entry every turn, so keep key entries few and short and mark nothing else. A fact that only holds in one city goes in /memories/<city>/<topic>.md, e.g. /memories/lisbon/restaurants.md; folders under /memories are cities only. View a file before you edit it and change it with str_replace or insert, never by creating it again. When something stops being true, edit or remove its line. Never write /memories/MEMORY.md: the app builds it. A file holds at most ${MEMORY_FILE_MAX_CHARS} characters; split a topic before it gets there.`;
 }
 
 function factsAndRules(data: CoachPromptData): string[] {
@@ -112,6 +113,7 @@ export function coachInstructions(data: CoachPromptData): string {
   return [
     MEMORY_PROTOCOL,
     COACH_FRAME +
+      profileFacts(data.profile, data.today) +
       diningRule(data.profile) +
       coachingRules(data.profile) +
       summaryRules(data.profile) +

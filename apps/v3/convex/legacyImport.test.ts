@@ -3,9 +3,7 @@ import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
 import { OWNER_INDEX, type ImportRow, type UpsertReport } from "./legacyImport";
 import { IMPORT_RESULT_MAX_BYTES } from "./importFiles";
-import { seedNewUser } from "./model/profiles";
 import schema from "./schema";
-import { SEED_CATALOG } from "@/lib/seedData";
 import { normalizeSearch } from "@/lib/search";
 import { modules } from "./test.setup";
 
@@ -413,11 +411,36 @@ describe("legacy upserts", () => {
   });
 });
 
-describe("seeded catalog", () => {
-  it("adopts seeded items with the same normalized name instead of duplicating them", async () => {
+const EXISTING_ITEMS = [
+  { name: "Grilled chicken bowl", proteinG: 40 },
+  { name: "Beef pho", proteinG: 28 },
+  { name: "Greek yogurt", proteinG: 17 },
+];
+
+describe("catalog items the user already has", () => {
+  it("adopts items with the same normalized name instead of duplicating them", async () => {
     const h = await setup();
-    await h.t.run((ctx) => seedNewUser(ctx, h.userId));
-    const [first, second] = SEED_CATALOG;
+    await h.t.run(async (ctx) => {
+      for (const existing of EXISTING_ITEMS) {
+        await ctx.db.insert("catalogItems", {
+          userId: h.userId,
+          name: existing.name,
+          proteinG: existing.proteinG,
+          fatG: 5,
+          carbsG: 10,
+          alcoholG: 0,
+          isComposable: false,
+          archived: false,
+          delivery: false,
+          dinnerOnly: false,
+          components: [],
+          timesLogged: 0,
+          createdAt,
+          updatedAt: createdAt,
+        });
+      }
+    });
+    const [first, second] = EXISTING_ITEMS;
     const rows = [
       item("i1", `  ${first.name.toUpperCase()} `),
       item("i2", second.name),
@@ -430,7 +453,7 @@ describe("seeded catalog", () => {
     expect(report).toMatchObject({ inserted: 1, adopted: 2, updated: 0 });
 
     const items = await rowsOf(h, "catalogItems");
-    expect(items).toHaveLength(SEED_CATALOG.length + 1);
+    expect(items).toHaveLength(EXISTING_ITEMS.length + 1);
     const byName = new Map<string, number>();
     for (const row of items) {
       const key = normalizeSearch(row.name);
@@ -445,7 +468,7 @@ describe("seeded catalog", () => {
       await h.t.mutation(ref.upsertCatalogItems, { userId: h.userId, rows }),
     ).toMatchObject({ inserted: 0, adopted: 0, updated: 0, unchanged: 3 });
     expect(await rowsOf(h, "catalogItems")).toHaveLength(
-      SEED_CATALOG.length + 1,
+      EXISTING_ITEMS.length + 1,
     );
   });
 });

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { cookieGrantsConsent } from "@/lib/consentCookie";
+import { deviceTimezone } from "@/lib/dates";
 
 export function useConvexUserSync(): boolean {
   const { isAuthenticated } = useConvexAuth();
@@ -15,7 +16,10 @@ export function useConvexUserSync(): boolean {
   useEffect(() => {
     if (!isAuthenticated) return;
     let active = true;
-    ensureMe({ analyticsConsent: cookieGrantsConsent(document.cookie) })
+    ensureMe({
+      analyticsConsent: cookieGrantsConsent(document.cookie),
+      timezone: deviceTimezone(),
+    })
       .then(() => {
         if (active) setSynced(true);
       })

@@ -2,7 +2,8 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { seedNewUser } from "./profiles";
+import { validTimezoneOrUndefined } from "@/lib/dates";
+import { createProfile, fillMissingTimezone } from "./profiles";
 
 async function requireIdentity(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -35,9 +36,13 @@ export async function requireUserById(
 
 export async function upsertCurrentUser(
   ctx: MutationCtx,
-  { analyticsConsent }: { analyticsConsent?: boolean } = {},
+  {
+    analyticsConsent,
+    timezone: rawTimezone,
+  }: { analyticsConsent?: boolean; timezone?: string } = {},
 ): Promise<Doc<"users">> {
   const identity = await requireIdentity(ctx);
+  const timezone = validTimezoneOrUndefined(rawTimezone);
   const email = identity.email ?? "";
   const name = identity.name ?? email;
   const existing = await findUserByToken(ctx, identity.tokenIdentifier);
@@ -52,13 +57,14 @@ export async function upsertCurrentUser(
     });
     const created = await ctx.db.get(userId);
     if (!created) throw new ConvexError("User insert failed");
-    await seedNewUser(ctx, userId);
+    await createProfile(ctx, userId, timezone);
     await ctx.scheduler.runAfter(0, internal.analytics.capture, {
       event: "signed_up",
       distinctId: analyticsConsent ? identity.subject : null,
     });
     return created;
   }
+  await fillMissingTimezone(ctx, existing._id, timezone);
   const consent = analyticsConsent ?? existing.analyticsConsent;
   if (
     existing.email !== email ||

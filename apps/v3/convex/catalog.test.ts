@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import { setup } from "./testing/harness.fixture";
-import { createItem, itemOf } from "./testing/mealData.fixture";
+import {
+  createComposableBowl,
+  createItem,
+  itemOf,
+} from "./testing/mealData.fixture";
 import { componentKey } from "./testing/embeddedKeys.fixture";
 
 describe("catalog", () => {
@@ -57,10 +61,7 @@ describe("catalog", () => {
 
   it("edits components of a composable item by index", async () => {
     const h = await setup();
-    const bowl = (await h.asA.query(api.catalog.list, {})).find(
-      (item) => item.isComposable,
-    );
-    if (!bowl) throw new Error("seed has no composable item");
+    const bowl = await createComposableBowl(h);
     const count = bowl.components.length;
     const component = {
       name: "Tofu",

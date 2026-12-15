@@ -156,7 +156,7 @@ export function buildCatalogSearch({
     primaryUsable.length > 1 &&
     new Set(primaryUsable.map((item) => sizeVariantKey(item.name))).size === 1;
   const baseNote = !items.length
-    ? "The user's catalog is empty. Tell them so and offer to add items; do not name any food as if it were saved."
+    ? "The user's catalog is empty. To log what they ate, estimate it with log_estimated_meal. When they ask what to eat, say the catalog is empty and offer to add items; never name a food as if it were saved."
     : !chosenUsable
       ? "None of these items has recorded macros, and neither does anything else in the catalog. Say that plainly and offer to fill the macros in; never invent numbers or a dish."
       : !matched

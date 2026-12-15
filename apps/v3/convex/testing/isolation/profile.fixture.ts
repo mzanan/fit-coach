@@ -67,9 +67,9 @@ export const isolationCases: IsolationCases = {
       timezone: "Europe/Madrid",
       dayCutoffHour: 2,
     });
-    expect((await asA.query(api.profile.get, {}))?.timezone).toBe(
-      "Asia/Ho_Chi_Minh",
-    );
+    const own = await asA.query(api.profile.get, {});
+    expect(own?.timezone).not.toBe("Europe/Madrid");
+    expect(own?.sex).not.toBe("female");
   },
   "profile:setCurrentLocation": async ({ asA, asB }) => {
     await asB.mutation(api.profile.setCurrentLocation, { location: "Hanoi" });

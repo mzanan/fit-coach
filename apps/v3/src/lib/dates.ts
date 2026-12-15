@@ -27,6 +27,18 @@ export function isValidTimezone(zone: string): boolean {
   }
 }
 
+export function validTimezoneOrUndefined(zone: unknown): string | undefined {
+  return typeof zone === "string" && zone && isValidTimezone(zone)
+    ? zone
+    : undefined;
+}
+
+export function deviceTimezone(): string | undefined {
+  return validTimezoneOrUndefined(
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+}
+
 export function dayConfig(profile?: {
   timezone?: string | null;
   day_cutoff_hour?: number | null;
@@ -58,11 +70,6 @@ export function daysBetween(from: string, to: string): number {
 
 export function weekdayOf(day: string): number {
   return parseISO(day).getDay();
-}
-
-export function isGymWeekday(day: string): boolean {
-  const weekday = weekdayOf(day);
-  return weekday === 1 || weekday === 2 || weekday === 4 || weekday === 5;
 }
 
 export function daysSinceMonday(day: string): number {
