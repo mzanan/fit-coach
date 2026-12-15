@@ -1,43 +1,29 @@
 "use client";
 
 import type { Doc } from "@convex/_generated/dataModel";
-import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Label } from "@/components/ui/Input";
 import { NumberField } from "@/components/ui/NumberField";
 import { Segmented } from "@/components/ui/Segmented";
 import { Surface } from "@/components/ui/Surface";
-import { useProfileMutations } from "@/components/settings/useProfileMutations";
-import { useAction } from "@/hooks/useAction";
+import { useProfileForm } from "@/components/settings/useProfileForm";
 
 export function ProfileForm({ profile }: { profile: Doc<"profiles"> }) {
-  const { pending, run } = useAction();
-  const { updateSettings } = useProfileMutations();
-  const [sex, setSex] = useState(profile.sex ?? "");
-  const [birthYear, setBirthYear] = useState(
-    profile.birthYear ? String(profile.birthYear) : "",
-  );
-  const [height, setHeight] = useState(
-    profile.heightCm ? String(profile.heightCm) : "",
-  );
-  const [timezone, setTimezone] = useState(profile.timezone ?? "");
-  const [cutoff, setCutoff] = useState(String(profile.dayCutoffHour));
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    run(
-      () =>
-        updateSettings({
-          sex: sex === "female" || sex === "male" ? sex : null,
-          birthYear: birthYear === "" ? null : Number(birthYear),
-          heightCm: height === "" ? null : Number(height),
-          timezone: timezone.trim() || null,
-          dayCutoffHour: Number(cutoff),
-        }),
-      { success: "Profile saved" },
-    );
-  }
+  const {
+    pending,
+    submit,
+    sex,
+    setSex,
+    birthYear,
+    setBirthYear,
+    height,
+    setHeight,
+    timezone,
+    setTimezone,
+    cutoff,
+    setCutoff,
+  } = useProfileForm(profile);
 
   return (
     <Surface>
