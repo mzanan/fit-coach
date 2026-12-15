@@ -4,7 +4,6 @@ import { api, components, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { coachAgent } from "../../model/coachAgent";
 import type { Harness } from "../harness.fixture";
-import { ownedFixtures } from "../tables.fixture";
 import type { IsolationCases } from "../isolation.fixture";
 
 const TODAY = "2026-01-05";
@@ -109,17 +108,6 @@ export const isolationCases: IsolationCases = {
     await sendForA(h);
     expect(await h.asA.query(api.coach.chat.busy, {})).toBe(true);
     expect(await h.asB.query(api.coach.chat.busy, {})).toBe(false);
-  },
-  "coach/capability:toolsAvailable": async (h) => {
-    await h.t.run((ctx) =>
-      ctx.db.insert(
-        "aiCredentials",
-        ownedFixtures.aiCredentials({ userId: h.userAId }),
-      ),
-    );
-    expect(await h.asB.action(api.coach.capability.toolsAvailable, {})).toBe(
-      false,
-    );
   },
   "coach/chat:status": async (h) => {
     await h.t.run((ctx) =>

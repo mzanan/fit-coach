@@ -17,9 +17,9 @@ export function ChatLanguageField({ initial }: { initial: string | null }) {
     <div>
       <p className="text-body font-medium">Chat language</p>
       <p className="mt-0.5 mb-card text-meta text-muted-foreground">
-        The language the coach writes app-generated messages in, like the
-        weekly summary request. Detected once from your own messages and never
-        changed again on its own. What you set here always wins.
+        The language the coach uses when it speaks without a message of yours to
+        follow. Detected once from your own messages and never changed again on
+        its own. What you set here always wins.
       </p>
       <form
         onSubmit={(e) => {

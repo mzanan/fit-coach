@@ -2,7 +2,7 @@
 
 import { useUIMessages } from "@convex-dev/agent/react";
 import { api } from "@convex/_generated/api";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -38,15 +38,11 @@ export function useCoachChat() {
   const stopTurn = useMutation(api.coach.chat.stop);
   const clearChat = useMutation(api.coach.chat.clear);
   const updateEffort = useMutation(api.aiCredentials.updateReasoningEffort);
-  const checkTools = useAction(api.coach.capability.toolsAvailable);
 
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
-  const [tools, setTools] = useState<{ model: string; ready: boolean } | null>(
-    null,
-  );
 
   const view = useMemo(
     () =>
@@ -64,25 +60,8 @@ export function useCoachChat() {
     anchor?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [anchor, view.bubbles, loading, approval]);
 
-  const activeModel = active ? `${active.provider}:${active.model}` : null;
-
-  useEffect(() => {
-    if (!activeModel) return;
-    let cancelled = false;
-    checkTools({})
-      .then((ready) => {
-        if (!cancelled) setTools({ model: activeModel, ready });
-      })
-      .catch(() => {
-        if (!cancelled) setTools({ model: activeModel, ready: false });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeModel, checkTools]);
-
   const submit = useCallback(
-    async (args: { question?: string; summary?: boolean }) => {
+    async (args: { question?: string }) => {
       setSending(true);
       try {
         await sendTurn({
@@ -99,21 +78,13 @@ export function useCoachChat() {
     [sendTurn],
   );
 
-  const ask = useCallback(
-    async (text?: string) => {
-      const asked = (text ?? question).trim();
-      if (loading) return;
-      if (!asked && view.bubbles.length) return;
-      setQuestion("");
-      await submit({ question: asked || undefined });
-    },
-    [question, loading, view.bubbles.length, submit],
-  );
-
-  const askSummary = useCallback(async () => {
+  const ask = useCallback(async () => {
+    const asked = question.trim();
     if (loading) return;
-    await submit({ summary: true });
-  }, [loading, submit]);
+    if (!asked && view.bubbles.length) return;
+    setQuestion("");
+    await submit({ question: asked || undefined });
+  }, [question, loading, view.bubbles.length, submit]);
 
   const decide = useCallback(
     async (approved: boolean) => {
@@ -162,7 +133,6 @@ export function useCoachChat() {
     status: !loading ? null : view.busy ? view.status : THINKING_STATUS,
     pending: approval ?? null,
     ask,
-    askSummary,
     decide,
     stop,
     setAnchor,
@@ -175,9 +145,5 @@ export function useCoachChat() {
     editLastUserMessage,
     hasAi: ai === undefined ? null : Boolean(active),
     diningMode: status === undefined ? undefined : status.diningMode,
-    weekDays:
-      status && tools?.ready && tools.model === activeModel
-        ? status.weekDays
-        : null,
   };
 }

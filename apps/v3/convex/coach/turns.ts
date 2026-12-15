@@ -29,7 +29,6 @@ import {
 import { dayData } from "../model/dayData";
 import { assertTextSize } from "../model/jsonSize";
 import { loadModelRef } from "../model/modelRef";
-import { promptTurn } from "../model/coachSend";
 import { getProfile } from "../model/profiles";
 
 const PUSH_BODY_MAX = 200;
@@ -257,14 +256,5 @@ export const finish = internalSystemAction({
         detail: reason.slice(0, 300),
       });
     }
-  },
-});
-
-export const startSummary = internalSystemMutation({
-  args: { turnId: v.id("coachTurns"), question: v.string() },
-  handler: async (ctx, { turnId, question }) => {
-    const turn = await ctx.db.get("coachTurns", turnId);
-    if (!turn || turn.runId || turn.endedAt !== undefined) return;
-    await promptTurn(ctx, turnId, question);
   },
 });
