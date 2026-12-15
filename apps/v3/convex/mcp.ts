@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { isCoachWriteTool, MEMORY_TOOL } from "@/lib/ai/coachToolSpecs";
 import { mcpReceiptKey } from "@/lib/mcp/tools";
+import { resolveWriteDay, splitWriteDay } from "@/lib/writeDay";
 import { mcpMutation, mcpQuery } from "./functions";
 import { coachToday } from "./model/coachContext";
 import { coachRead } from "./model/coachReads";
@@ -23,10 +24,12 @@ export const write = mcpMutation({
   },
   handler: async (ctx, { tool, input, idempotencyKey }) => {
     const today = coachToday(await getProfile(ctx, ctx.user._id));
+    const target = resolveWriteDay(splitWriteDay(input).day, today);
+    const scope = target.ok ? target.day : today;
     const key = async () =>
       idempotencyKey === undefined
         ? undefined
-        : mcpReceiptKey(today, idempotencyKey);
+        : mcpReceiptKey(scope, idempotencyKey);
     if (tool === MEMORY_TOOL) {
       return await guarded(() =>
         runMemoryCommand(ctx, { input: input ?? {}, key }, true),

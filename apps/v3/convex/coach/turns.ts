@@ -9,6 +9,7 @@ import {
   type StoredMessage,
 } from "@/lib/ai/coachTurnParts";
 import { MEAL_WRITE_TOOLS } from "@/lib/constants";
+import { pastDayOf } from "@/lib/writeDay";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
@@ -149,10 +150,11 @@ export const finishData = internalSystemQuery({
 });
 
 export const daySummary = internalSystemQuery({
-  args: { userId: v.id("users") },
-  handler: async (ctx, { userId }) => {
-    const today = coachToday(await getProfile(ctx, userId));
-    return (await dayData(ctx, userId, today)).summary;
+  args: { userId: v.id("users"), pastDay: v.optional(v.string()) },
+  handler: async (ctx, { userId, pastDay }) => {
+    const day = pastDay ?? coachToday(await getProfile(ctx, userId));
+    const { summary } = await dayData(ctx, userId, day);
+    return summary && pastDay ? { ...summary, day: pastDay } : summary;
   },
 });
 
@@ -214,12 +216,13 @@ export const finish = internalSystemAction({
       turn.outcome === "failed" && ref
         ? providerErrorReply(ref.provider, { message: reason })
         : undefined;
-    const mealLogged = writes.outputs.some(
+    const lastMeal = writes.outputs.findLast(
       (output) => output.logged && MEAL_WRITE_TOOLS.has(output.toolName),
     );
-    const summary = mealLogged
+    const summary = lastMeal
       ? await ctx.runQuery(internal.coach.turns.daySummary, {
           userId: turn.userId,
+          pastDay: pastDayOf(lastMeal.output),
         })
       : null;
     await ctx.runMutation(internal.coach.turns.record, {

@@ -15,6 +15,7 @@ import {
   WORKOUT_TOOL,
   WRITE_TOOL,
 } from "@/lib/constants";
+import { pastDayOf } from "@/lib/writeDay";
 
 interface MealOutput {
   meal?: {
@@ -49,17 +50,24 @@ interface MeasurementOutput {
   measurement?: { type?: string; value?: number | null };
 }
 
+function onPastDay(output: unknown): string {
+  const day = pastDayOf(output);
+  return day ? ` on ${day}` : "";
+}
+
 function mealLine(output: unknown): string {
   const meal = (output as MealOutput)?.meal;
   if (!meal?.name) return "";
   const portions =
-    meal.portions === 1 || meal.portions === undefined || hasSizePrefix(meal.name)
+    meal.portions === 1 ||
+    meal.portions === undefined ||
+    hasSizePrefix(meal.name)
       ? ""
       : ` x${meal.portions}`;
   const category = meal.category
     ? ` as ${categoryLabel(meal.category).toLowerCase()}`
     : "";
-  return `Logged ${meal.name}${portions}${category}: ${meal.protein_g}g protein, ${meal.fat_g}g fat, ${meal.carbs_g}g carbs, ${meal.kcal} kcal.`;
+  return `Logged ${meal.name}${portions}${category}${onPastDay(output)}: ${meal.protein_g}g protein, ${meal.fat_g}g fat, ${meal.carbs_g}g carbs, ${meal.kcal} kcal.`;
 }
 
 function estimatedMealLine(output: unknown): string {
@@ -69,7 +77,12 @@ function estimatedMealLine(output: unknown): string {
 
 interface MealEditOutput {
   day?: string;
-  meal?: { name?: string; protein_g?: number; fat_g?: number; carbs_g?: number };
+  meal?: {
+    name?: string;
+    protein_g?: number;
+    fat_g?: number;
+    carbs_g?: number;
+  };
 }
 
 function updatedMealLine(output: unknown): string {
@@ -99,9 +112,9 @@ function fatigueLine(output: unknown): string {
   );
   const label = fatigueTimeLabel(fatigue.time_of_day);
   if (fatigue.score == null) {
-    return `Logged ${label} sleep${extras ? ` (${extras})` : ""}, energy score still pending.`;
+    return `Logged ${label} sleep${onPastDay(output)}${extras ? ` (${extras})` : ""}, energy score still pending.`;
   }
-  return `Logged ${label} fatigue: ${fatigue.score}/5${extras ? ` (${extras})` : ""}.`;
+  return `Logged ${label} fatigue${onPastDay(output)}: ${fatigue.score}/5${extras ? ` (${extras})` : ""}.`;
 }
 
 function workoutLine(output: unknown): string {
@@ -109,15 +122,15 @@ function workoutLine(output: unknown): string {
   if (!session) return "";
   const count = session.exercises?.length ?? 0;
   const label = session.label || "workout";
-  return `Logged ${label}: ${count} exercise${count === 1 ? "" : "s"}.`;
+  return `Logged ${label}${onPastDay(output)}: ${count} exercise${count === 1 ? "" : "s"}.`;
 }
 
 function measurementLine(output: unknown): string {
   const measurement = (output as MeasurementOutput)?.measurement;
   if (!measurement?.type) return "";
   const label = measurementTypeLabel(measurement.type).toLowerCase();
-  if (measurement.value == null) return `Logged ${label}.`;
-  return `Logged ${label}: ${measurement.value}${measurementUnit(measurement.type)}.`;
+  if (measurement.value == null) return `Logged ${label}${onPastDay(output)}.`;
+  return `Logged ${label}${onPastDay(output)}: ${measurement.value}${measurementUnit(measurement.type)}.`;
 }
 
 const LINE_BUILDERS: Record<string, (output: unknown) => string> = {
@@ -155,10 +168,17 @@ export function memoryReceipts(writes: MemoryWrite[]): string {
     .join("\n");
 }
 
-export function combinedReceipts(outputs: WriteOutput[], writes: MemoryWrite[]): string {
-  return [writeReceipts(outputs), memoryReceipts(writes)].filter(Boolean).join("\n");
+export function combinedReceipts(
+  outputs: WriteOutput[],
+  writes: MemoryWrite[],
+): string {
+  return [writeReceipts(outputs), memoryReceipts(writes)]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function learnedFacts(writes: MemoryWrite[]): string[] {
-  return writes.flatMap((write) => (write.kind === "memory" && write.learned ? [write.learned] : []));
+  return writes.flatMap((write) =>
+    write.kind === "memory" && write.learned ? [write.learned] : [],
+  );
 }

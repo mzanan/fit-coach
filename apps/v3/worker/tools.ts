@@ -13,6 +13,7 @@ import {
 import { withToolRules } from "@/lib/ai/toolRules";
 import { hasToolCall } from "@/lib/ai/recoveredStep";
 import type { JobId, WorkerGateway } from "./gateway";
+import { writeDayAccepted } from "@/lib/writeDay";
 
 export interface ToolTarget {
   gateway: WorkerGateway;
@@ -84,7 +85,9 @@ export function workerTools(target: ToolTarget): ToolSet {
       tools[name] = tool({
         description: spec.description,
         inputSchema: spec.inputSchema,
-        needsApproval: needsCardApproval(name),
+        needsApproval: needsCardApproval(name)
+          ? (input: unknown) => writeDayAccepted(input, target.today)
+          : false,
         execute: async (input, options) => await write(name, input, options),
       });
     }

@@ -1,4 +1,5 @@
 import { createTool } from "@convex-dev/agent";
+import { writeDayAccepted } from "@/lib/writeDay";
 import type { FunctionReference } from "convex/server";
 import type { ToolSet } from "ai";
 import {
@@ -114,7 +115,9 @@ function writeTool(
       today: target.today,
       input,
     }),
-    needsApproval: needsCardApproval(name),
+    needsApproval: needsCardApproval(name)
+      ? (_ctx: unknown, input: unknown) => writeDayAccepted(input, target.today)
+      : false,
   });
 }
 

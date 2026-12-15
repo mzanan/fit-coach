@@ -10,6 +10,8 @@ export interface CoachDaySummary {
   lines: MacroLine[];
   kcal: number;
   kcalTarget: number;
+  day?: string;
+  dayLabel?: string;
 }
 
 export interface CoachTurnView {

@@ -98,4 +98,60 @@ export const J4_SCENARIOS: Scenario[] = [
       },
     ],
   },
+  {
+    id: "J4-07-steps-yesterday",
+    series: "J4",
+    title: "Yesterday's steps close yesterday, not today",
+    turns: [
+      {
+        user: "ayer me olvidé de pasarte los pasos: hice 7000",
+        expect: {
+          tools: ["close_day"],
+          required: ["days"],
+          values: [
+            { table: "days", field: "steps", equals: 7000, dayOffset: -1 },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "J4-08-weight-yesterday",
+    series: "J4",
+    title: "A measurement taken yesterday lands on yesterday",
+    turns: [
+      {
+        user: "ayer a la mañana pesé 77.2 kg, cargalo",
+        expect: {
+          tools: ["log_measurement"],
+          required: ["bodyMeasurements"],
+          values: [
+            {
+              table: "bodyMeasurements",
+              field: "value",
+              equals: 77.2,
+              dayOffset: -1,
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "J4-09-dinner-yesterday",
+    series: "J4",
+    title: "A meal eaten last night lands on yesterday",
+    turns: [
+      {
+        user: "anoche cené el shawarma de res, no te lo pasé",
+        expect: {
+          tools: ["log_meal"],
+          mealsOn: [
+            { dayOffset: -1, rows: [{ item: ITEM.shawarmaRes, portions: 1 }] },
+          ],
+          counts: [{ dayOffset: 0, count: 0 }],
+        },
+      },
+    ],
+  },
 ];

@@ -23,6 +23,7 @@ import { CADENCE_DEFS, TREATMENT_END_SUFFIX } from "@/lib/reminderSchedule";
 import { targetsSchema } from "@/lib/targets";
 import {
   alcoholGrams,
+  calendarDay,
   measurementValue,
   workoutSessionInput,
 } from "@/lib/validation";
@@ -82,9 +83,23 @@ const measurementTypeSchema = z.enum(MEASUREMENT_TYPE_KEYS);
 
 const measurementValueSchema = measurementValue.nullable().default(null);
 
+const writeDayField = calendarDay
+  .nullish()
+  .describe(
+    "day this entry belongs to, YYYY-MM-DD; omit for today. Pass an earlier day when the user reports something from a past day (e.g. yesterday's steps). Never a future day.",
+  );
+
 const closeDayInput = z.object({
   steps: z.number().int().min(0).max(100000),
-  notes: z.string().trim().max(500).nullish(),
+  notes: z
+    .string()
+    .trim()
+    .max(500)
+    .nullish()
+    .describe(
+      "closing note; omit it to keep the day's existing notes, pass an empty string to clear them",
+    ),
+  day: writeDayField,
 });
 
 const MEMORY_TOOL_DESCRIPTION =
@@ -93,7 +108,9 @@ const MEMORY_TOOL_DESCRIPTION =
 const MEMORY_READ_ONLY_DESCRIPTION =
   "Read your persistent memory about the user, kept as files under /memories. Only command view works with this model: a file with line numbers (optional view_range [first, last]) or a folder listing.";
 
-const logWorkoutSessionInput = workoutSessionInput;
+const logWorkoutSessionInput = workoutSessionInput.extend({
+  day: writeDayField,
+});
 
 const setTargetsInput = targetsSchema;
 
@@ -276,6 +293,7 @@ export function coachToolSpecs(
           .default(1)
           .describe("servings of that item, 1 unless the user says otherwise"),
         confirmed: confirmedField,
+        day: writeDayField,
       }),
     },
     log_estimated_meal: {
@@ -303,6 +321,7 @@ export function coachToolSpecs(
             "id of the catalog item this dish is a modified version of, from search_catalog",
           ),
         confirmed: confirmedField,
+        day: writeDayField,
       }),
     },
     update_meal: {
@@ -346,7 +365,7 @@ export function coachToolSpecs(
     },
     log_fatigue: {
       description:
-        "Log the user's fatigue/energy score (1-5) and/or sleep info for a moment of the day: morning or post_lunch. All three fields (score, sleep_hours, sleep_location) are optional and independent: pass a field only when the user mentioned it in THIS message, leave it null otherwise, and logging the same time_of_day again today only overwrites the fields you pass, it never blanks out a field the user already logged earlier with a null from a later call that didn't mention it. If the user only mentions sleep (e.g. 'dormí 6 horas') without saying how they felt, call this with score null to save the sleep data, but you MUST still ask them for the energy score in your reply so it can be logged in a follow-up turn. This writes immediately, with no confirmation step.",
+        "Log the user's fatigue/energy score (1-5) and/or sleep info for a moment of the day: morning or post_lunch. All three fields (score, sleep_hours, sleep_location) are optional and independent: pass a field only when the user mentioned it in THIS message, leave it null otherwise, and logging the same time_of_day again on the same day only overwrites the fields you pass, it never blanks out a field the user already logged earlier with a null from a later call that didn't mention it. If the user only mentions sleep (e.g. 'dormí 6 horas') without saying how they felt, call this with score null to save the sleep data, but you MUST still ask them for the energy score in your reply so it can be logged in a follow-up turn. This writes immediately, with no confirmation step.",
       inputSchema: z.object({
         time_of_day: z.enum(TIME_OF_DAY_KEYS).describe("morning or post_lunch"),
         score: fatigueScoreSchema.describe(
@@ -358,6 +377,7 @@ export function coachToolSpecs(
         sleep_location: fatigueSleepLocationSchema.describe(
           "where they slept, only if it wasn't their usual bed",
         ),
+        day: writeDayField,
       }),
     },
     log_workout_session: {
@@ -367,18 +387,19 @@ export function coachToolSpecs(
     },
     log_measurement: {
       description:
-        "Log a body measurement: waist (cm) or weight (kg) with its value, or a progress photo (no value, just marks that one was taken today). Only call this when the user reports a measurement or confirms they took a progress photo. Never invent a value. This writes immediately, with no confirmation step.",
+        "Log a body measurement: waist (cm) or weight (kg) with its value, or a progress photo (no value, just marks that one was taken that day). Only call this when the user reports a measurement or confirms they took a progress photo. Never invent a value. This writes immediately, with no confirmation step.",
       inputSchema: z.object({
         type: measurementTypeSchema.describe("waist, weight, or photo"),
         value: measurementValueSchema.describe(
           "the measured value, cm for waist or kg for weight; omit or pass null for photo",
         ),
         confirmed: confirmedField,
+        day: writeDayField,
       }),
     },
     close_day: {
       description:
-        "Close today's day: record final steps and optional notes. Only call this when the user reports their step count for the day or explicitly asks to close it. The tool result includes today's macro summary against target, which macros are outside their band, and the weekly steps average, so use it to answer follow-up questions instead of calling get_day_status right after. The user confirms before anything is written.",
+        "Close a day: record its final steps and optional notes, today unless `day` names an earlier day. Only call this when the user reports their step count for a day or explicitly asks to close it. The tool result includes that day's macro summary against target, which macros are outside their band, and the weekly steps average, so use it to answer follow-up questions instead of calling get_day_status right after. The user confirms before anything is written.",
       inputSchema: closeDayInput,
     },
     set_targets: {

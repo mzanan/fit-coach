@@ -3,6 +3,7 @@ import type { ImportedScanInput, ScanInput } from "@/lib/bodyInputs";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { isLive } from "./tombstones";
+import { daysBetween } from "@/lib/dates";
 
 type ScanFields = Omit<
   WithoutSystemFields<Doc<"bodyScans">>,
@@ -122,13 +123,17 @@ export async function latestMeasurement(
   ctx: QueryCtx,
   userId: Id<"users">,
   type: string,
+  onOrBefore?: string,
 ): Promise<LatestMeasurement | null> {
   let latest: Doc<"bodyMeasurements"> | null = null;
   for await (const row of ctx.db
     .query("bodyMeasurements")
-    .withIndex("by_user_type_day", (q) =>
-      q.eq("userId", userId).eq("type", type),
-    )
+    .withIndex("by_user_type_day", (q) => {
+      const ofType = q.eq("userId", userId).eq("type", type);
+      return onOrBefore === undefined
+        ? ofType
+        : ofType.lte("logicalDay", onOrBefore);
+    })
     .order("desc")) {
     if (!isLive(row)) continue;
     if (latest && row.logicalDay < latest.logicalDay) break;
@@ -158,4 +163,57 @@ export async function fatigueAverageSince(
     average: scores.reduce((sum, score) => sum + score, 0) / scores.length,
     count: scores.length,
   };
+}
+
+async function closestValued(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  type: string,
+  day: string,
+  side: "onOrBefore" | "after",
+): Promise<{ value: number; logicalDay: string; createdAt: number } | null> {
+  let found: { value: number; logicalDay: string; createdAt: number } | null =
+    null;
+  for await (const row of ctx.db
+    .query("bodyMeasurements")
+    .withIndex("by_user_type_day", (q) => {
+      const ofType = q.eq("userId", userId).eq("type", type);
+      return side === "onOrBefore"
+        ? ofType.lte("logicalDay", day)
+        : ofType.gt("logicalDay", day);
+    })
+    .order(side === "onOrBefore" ? "desc" : "asc")) {
+    if (!isLive(row) || row.value == null) continue;
+    if (found && row.logicalDay !== found.logicalDay) break;
+    if (!found || row.createdAt > found.createdAt) {
+      found = {
+        value: row.value,
+        logicalDay: row.logicalDay,
+        createdAt: row.createdAt,
+      };
+    }
+  }
+  return found;
+}
+
+export async function nearestMeasurement(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  type: string,
+  day: string,
+): Promise<LatestMeasurement | null> {
+  const [before, after] = await Promise.all([
+    closestValued(ctx, userId, type, day, "onOrBefore"),
+    closestValued(ctx, userId, type, day, "after"),
+  ]);
+  const nearest =
+    before && after
+      ? daysBetween(before.logicalDay, day) <=
+        daysBetween(day, after.logicalDay)
+        ? before
+        : after
+      : (before ?? after);
+  return nearest
+    ? { value: nearest.value, logicalDay: nearest.logicalDay }
+    : null;
 }

@@ -34,7 +34,12 @@ function Row({ line, unit }: { line: MacroLine; unit: string }) {
 export function MacroTable({
   summary,
 }: {
-  summary: { lines: MacroLine[]; kcal: number; kcalTarget: number };
+  summary: {
+    lines: MacroLine[];
+    kcal: number;
+    kcalTarget: number;
+    dayLabel?: string;
+  };
 }) {
   const order = ["protein", "fat", "carbs", "calories"];
   const lines = order
@@ -43,6 +48,11 @@ export function MacroTable({
 
   return (
     <Surface level="flat" radius="lg" pad="tight">
+      {summary.dayLabel ? (
+        <p className="mb-2 text-meta font-medium text-foreground">
+          {summary.dayLabel}
+        </p>
+      ) : null}
       <div className="grid grid-cols-4 gap-2 text-eyebrow text-faint">
         <span>Macro</span>
         <span className="text-right">Now</span>
@@ -51,7 +61,11 @@ export function MacroTable({
       </div>
       <div className="mt-1.5 space-y-1">
         {lines.map((line) => (
-          <Row key={line.key} line={line} unit={line.key === "calories" ? "" : "g"} />
+          <Row
+            key={line.key}
+            line={line}
+            unit={line.key === "calories" ? "" : "g"}
+          />
         ))}
       </div>
     </Surface>

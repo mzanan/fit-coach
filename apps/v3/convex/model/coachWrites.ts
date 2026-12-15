@@ -5,6 +5,7 @@ import { TOOL_FAILURE } from "@/lib/ai/toolOutputCap";
 import { convexErrorMessage } from "@/lib/convexErrorText";
 import type { Targets } from "@/lib/targets";
 import { canonicalCity, locationSlug, ruleKey } from "@/lib/userMemory";
+import { isRecord, resolveWriteDay, splitWriteDay } from "@/lib/writeDay";
 import {
   CLOSED_DAY_NOTE,
   measurementJump,
@@ -23,7 +24,7 @@ import { runWrite } from "../memory";
 import { setCurrentLocationWrite, updateTargetsWrite } from "../profile";
 import { saveWrite as saveRuleWrite } from "../rules";
 import { logSessionWrite } from "../workouts";
-import { latestMeasurement } from "./body";
+import { nearestMeasurement } from "./body";
 import { closeDayOutputOf } from "./coachReads";
 import { findDay } from "./days";
 import { listMemoryFiles } from "./memory";
@@ -41,6 +42,24 @@ type CoachWrite = (
 ) => Promise<unknown>;
 
 type ToolInput = Record<string, unknown>;
+
+interface DatedWriteCall extends CoachWriteCall {
+  day: string;
+}
+
+function dated(
+  write: (ctx: UserMutationCtx, call: DatedWriteCall) => Promise<unknown>,
+): CoachWrite {
+  return async (ctx, call) => {
+    const { day: requested, rest } = splitWriteDay(call.input);
+    const target = resolveWriteDay(requested, call.today);
+    if (!target.ok) return { logged: false, error: target.error };
+    const result = await write(ctx, { ...call, input: rest, day: target.day });
+    return target.day === call.today || !isRecord(result)
+      ? result
+      : { ...result, past_day: target.day };
+  };
+}
 
 export async function guarded<T>(write: () => Promise<T>): Promise<T | object> {
   try {
@@ -62,18 +81,20 @@ async function closedDayNote(
 }
 
 export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
-  log_meal: async (ctx, { today, input, key }) =>
+  log_meal: dated(async (ctx, { day, input, key }) =>
     logFromCatalogWrite.handler(ctx, {
-      day: today,
+      day,
       input,
       idempotencyKey: await key(),
     }),
-  log_estimated_meal: async (ctx, { today, input, key }) =>
+  ),
+  log_estimated_meal: dated(async (ctx, { day, input, key }) =>
     logEstimatedWrite.handler(ctx, {
-      day: today,
+      day,
       input,
       idempotencyKey: await key(),
     }),
+  ),
   update_meal: async (ctx, { input, key }) =>
     correctWrite.handler(ctx, { input, idempotencyKey: await key() }),
   delete_meal: async (ctx, { input, key }) =>
@@ -103,7 +124,7 @@ export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
     });
     return { saved: true, current_location: location, known_cities: cities };
   },
-  log_fatigue: async (ctx, { today, input, key }) => {
+  log_fatigue: dated(async (ctx, { day, input, key }) => {
     const fatigue = input as {
       time_of_day: string;
       score: number | null;
@@ -111,6 +132,7 @@ export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
       sleep_location: string | null;
     };
     await saveFatigueWrite.handler(ctx, {
+      day,
       timeOfDay: fatigue.time_of_day,
       score: fatigue.score,
       sleepHours: fatigue.sleep_hours,
@@ -119,7 +141,7 @@ export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
     });
     return {
       logged: true,
-      ...(await closedDayNote(ctx, today)),
+      ...(await closedDayNote(ctx, day)),
       fatigue: {
         time_of_day: fatigue.time_of_day,
         score: fatigue.score,
@@ -127,10 +149,10 @@ export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
         sleep_location: fatigue.sleep_location,
       },
     };
-  },
-  log_workout_session: async (ctx, { today, input, key }) => {
+  }),
+  log_workout_session: dated(async (ctx, { day, input, key }) => {
     const saved = await logSessionWrite.handler(ctx, {
-      day: today,
+      day,
       session: input as Parameters<
         typeof logSessionWrite.handler
       >[1]["session"],
@@ -138,11 +160,11 @@ export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
     });
     return {
       logged: true,
-      ...(await closedDayNote(ctx, today)),
+      ...(await closedDayNote(ctx, day)),
       session: { label: saved.label, exercises: saved.exercises },
     };
-  },
-  log_measurement: async (ctx, { today, input, key }) => {
+  }),
+  log_measurement: dated(async (ctx, { day, input, key }) => {
     const measurement = input as {
       type: string;
       value: number | null;
@@ -150,10 +172,11 @@ export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
     };
     const value = measurement.type === "photo" ? null : measurement.value;
     if (!measurement.confirmed && value !== null) {
-      const previous = await latestMeasurement(
+      const previous = await nearestMeasurement(
         ctx,
         ctx.user._id,
         measurement.type,
+        day,
       );
       if (
         previous?.value != null &&
@@ -163,26 +186,27 @@ export const COACH_WRITES: Record<CoachWriteTool, CoachWrite> = {
       }
     }
     await logWrite.handler(ctx, {
+      day,
       type: measurement.type,
       value,
       idempotencyKey: await key(),
     });
     return {
       logged: true,
-      ...(await closedDayNote(ctx, today)),
+      ...(await closedDayNote(ctx, day)),
       measurement: { type: measurement.type, value },
     };
-  },
-  close_day: async (ctx, { today, input, key }) => {
+  }),
+  close_day: dated(async (ctx, { day, input, key }) => {
     const { steps, notes } = input as { steps: number; notes?: string | null };
     await closeWrite.handler(ctx, {
-      day: today,
+      day,
       steps,
-      notes: notes || null,
+      notes: notes === "" ? null : (notes ?? undefined),
       idempotencyKey: await key(),
     });
-    return await closeDayOutputOf(ctx, ctx.user._id, today);
-  },
+    return await closeDayOutputOf(ctx, ctx.user._id, day);
+  }),
   set_targets: async (ctx, { input, key }) => {
     const targets = input as Targets;
     await updateTargetsWrite.handler(ctx, {

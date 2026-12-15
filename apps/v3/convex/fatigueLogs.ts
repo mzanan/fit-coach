@@ -1,11 +1,10 @@
 import { v } from "convex/values";
 import { fatigueLogInput } from "@/lib/bodyInputs";
-import { todayLogicalDay } from "@/lib/dates";
 import { dayString } from "@/lib/validation";
 import { userMutation, userQuery, userWrite } from "./functions";
 import { fatigueAverageSince } from "./model/body";
 import { parseInput } from "./model/validate";
-import { dayConfigOf, getProfile } from "./model/profiles";
+import { writeDayOf } from "./model/profiles";
 import { writeOnce } from "./model/receipts";
 import { firstLive, liveOnly } from "./model/tombstones";
 
@@ -13,6 +12,7 @@ const nullableNumber = v.optional(v.union(v.number(), v.null()));
 
 export const saveWrite = userWrite({
   args: {
+    day: v.optional(v.string()),
     timeOfDay: v.string(),
     score: nullableNumber,
     sleepHours: nullableNumber,
@@ -26,14 +26,16 @@ export const saveWrite = userWrite({
       sleep_hours: args.sleepHours ?? null,
       sleep_location: args.sleepLocation ?? null,
     });
+    const logicalDay = await writeDayOf(ctx, ctx.user._id, args.day);
     return await writeOnce(
       ctx,
-      { idempotencyKey: args.idempotencyKey, tool: "log_fatigue", input },
+      {
+        idempotencyKey: args.idempotencyKey,
+        tool: "log_fatigue",
+        input: { ...input, day: logicalDay },
+      },
       async () => {
         const userId = ctx.user._id;
-        const logicalDay = todayLogicalDay(
-          dayConfigOf(await getProfile(ctx, userId)),
-        );
         const now = Date.now();
         const existing = firstLive(
           await ctx.db

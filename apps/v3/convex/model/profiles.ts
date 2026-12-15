@@ -1,8 +1,9 @@
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError } from "convex/values";
-import { dayConfig, type DayConfig } from "@/lib/dates";
+import { dayConfig, todayLogicalDay, type DayConfig } from "@/lib/dates";
 import { SEED_CATALOG } from "@/lib/seedData";
 import type { Targets } from "@/lib/targets";
+import { resolveWriteDay } from "@/lib/writeDay";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { firstLive } from "./tombstones";
@@ -40,6 +41,23 @@ export function dayConfigOf(profile: Doc<"profiles"> | null): DayConfig {
     timezone: profile?.timezone,
     day_cutoff_hour: profile?.dayCutoffHour,
   });
+}
+
+export async function todayOfUser(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+): Promise<string> {
+  return todayLogicalDay(dayConfigOf(await getProfile(ctx, userId)));
+}
+
+export async function writeDayOf(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  requested: string | undefined,
+): Promise<string> {
+  const target = resolveWriteDay(requested, await todayOfUser(ctx, userId));
+  if (!target.ok) throw new ConvexError(target.error);
+  return target.day;
 }
 
 export function targetsFromProfile(profile: Doc<"profiles">): Targets | null {

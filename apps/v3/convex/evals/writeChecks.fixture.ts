@@ -1,3 +1,4 @@
+import { shiftDay } from "@/lib/dates";
 import { DERIVED_FIELDS } from "../model/counters";
 import { expectsMeals } from "./mealChecks.fixture";
 import type { ChangeRow } from "./observation.fixture";
@@ -100,7 +101,17 @@ export function unrequestedWrites(
   );
 }
 
-function valueMatches(change: ChangeRow, check: ValueCheck): boolean {
+function valueMatches(
+  change: ChangeRow,
+  check: ValueCheck,
+  today: string,
+): boolean {
+  if (
+    check.dayOffset !== undefined &&
+    change.after?.logicalDay !== shiftDay(today, check.dayOffset)
+  ) {
+    return false;
+  }
   const value = change.after?.[check.field];
   if (typeof check.equals === "number") {
     return typeof value === "number" && Math.abs(value - check.equals) < 0.01;
@@ -114,6 +125,7 @@ function uniqueRows(changes: ChangeRow[]): number {
 }
 
 export function writeNotes(
+  today: string,
   expect: TurnExpectation,
   changes: ChangeRow[],
 ): string[] {
@@ -143,10 +155,13 @@ export function writeNotes(
   for (const check of expect.values ?? []) {
     if (
       !domain.some(
-        (change) => change.table === check.table && valueMatches(change, check),
+        (change) =>
+          change.table === check.table && valueMatches(change, check, today),
       )
     ) {
-      notes.push(`${check.table}.${check.field} != ${check.equals}`);
+      const onDay =
+        check.dayOffset === undefined ? "" : ` on day ${check.dayOffset}`;
+      notes.push(`${check.table}.${check.field} != ${check.equals}${onDay}`);
     }
   }
   if (expect.noWrite) {
