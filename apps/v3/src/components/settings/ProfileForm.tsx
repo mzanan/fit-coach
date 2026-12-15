@@ -14,14 +14,14 @@ import { useAction } from "@/hooks/useAction";
 export function ProfileForm({ profile }: { profile: Doc<"profiles"> }) {
   const { pending, run } = useAction();
   const { updateSettings } = useProfileMutations();
-  const [sex, setSex] = useState(profile.sex);
+  const [sex, setSex] = useState(profile.sex ?? "");
   const [birthYear, setBirthYear] = useState(
     profile.birthYear ? String(profile.birthYear) : "",
   );
   const [height, setHeight] = useState(
     profile.heightCm ? String(profile.heightCm) : "",
   );
-  const [timezone, setTimezone] = useState(profile.timezone);
+  const [timezone, setTimezone] = useState(profile.timezone ?? "");
   const [cutoff, setCutoff] = useState(String(profile.dayCutoffHour));
 
   function submit(e: React.FormEvent) {
@@ -29,10 +29,10 @@ export function ProfileForm({ profile }: { profile: Doc<"profiles"> }) {
     run(
       () =>
         updateSettings({
-          sex: sex === "female" ? "female" : "male",
+          sex: sex === "female" || sex === "male" ? sex : null,
           birthYear: birthYear === "" ? null : Number(birthYear),
           heightCm: height === "" ? null : Number(height),
-          timezone: timezone.trim(),
+          timezone: timezone.trim() || null,
           dayCutoffHour: Number(cutoff),
         }),
       { success: "Profile saved" },
@@ -60,26 +60,26 @@ export function ProfileForm({ profile }: { profile: Doc<"profiles"> }) {
             value={birthYear}
             onChange={setBirthYear}
             min={1900}
-            placeholder="1996"
+            placeholder="Year"
           />
           <NumberField
             id="height_cm"
             label="Height (cm)"
             value={height}
             onChange={setHeight}
-            placeholder="190"
+            placeholder="cm"
           />
         </div>
         <Field
           id="timezone"
           label="Timezone"
-          hint="IANA name, for example Asia/Ho_Chi_Minh."
+          hint="IANA name, for example America/New_York."
         >
           <Input
             id="timezone"
             value={timezone}
             onChange={(e) => setTimezone(e.target.value)}
-            placeholder="Asia/Ho_Chi_Minh"
+            placeholder="Region/City"
             aria-describedby="timezone-hint"
           />
         </Field>

@@ -107,10 +107,10 @@ export default defineSchema({
 
   profiles: defineTable({
     userId: v.id("users"),
-    sex: v.string(),
+    sex: v.optional(v.string()),
     birthYear: v.optional(v.number()),
     heightCm: v.optional(v.number()),
-    timezone: v.string(),
+    timezone: v.optional(v.string()),
     dayCutoffHour: v.number(),
     proteinTarget: v.optional(v.number()),
     fatMin: v.optional(v.number()),
