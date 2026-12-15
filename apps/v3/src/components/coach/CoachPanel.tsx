@@ -31,12 +31,6 @@ import { useCopyText } from "@/components/coach/useCopyText";
 import { coachTranscript } from "@/lib/coachTranscript";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-const QUICK = [
-  "How am I doing today?",
-  "What should I eat next?",
-  "Is my fat too high?",
-];
-
 function Thoughts({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -162,11 +156,6 @@ function Turn({
 
 export function CoachPanel() {
   const { setAnchor, ...chat } = useCoachChat();
-  const weekDays = chat.weekDays;
-  const weeklySummaryLabel =
-    weekDays != null
-      ? `Weekly summary (last ${weekDays} day${weekDays === 1 ? "" : "s"})`
-      : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-block overflow-hidden">
@@ -186,51 +175,22 @@ export function CoachPanel() {
         {chat.hasAi === true && chat.diningMode === null ? (
           <DiningModeAsk />
         ) : null}
-        <div className="flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto fade-r [scrollbar-width:none] sm:flex-wrap">
-            {weeklySummaryLabel ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={chat.loading}
-                onClick={() => void chat.askSummary()}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                {weeklySummaryLabel}
-              </Button>
-            ) : null}
-            {QUICK.map((q) => (
-              <Button
-                key={q}
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={chat.loading}
-                onClick={() => void chat.ask(q)}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                {q}
-              </Button>
-            ))}
+        {chat.bubbles.length ? (
+          <div className="flex items-center justify-end gap-2">
+            <CopyChatButton text={coachTranscript(chat.bubbles)} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={chat.loading}
+              onClick={() => chat.setConfirmOpen(true)}
+              className="shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <Eraser className="size-4" strokeWidth={1.5} />
+              Clear
+            </Button>
           </div>
-          {chat.bubbles.length ? (
-            <>
-              <CopyChatButton text={coachTranscript(chat.bubbles)} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={chat.loading}
-                onClick={() => chat.setConfirmOpen(true)}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                <Eraser className="size-4" strokeWidth={1.5} />
-                Clear
-              </Button>
-            </>
-          ) : null}
-        </div>
+        ) : null}
 
         {chat.bubbles.length || chat.loading || chat.pending ? (
           <div className="scroll-slim min-h-0 flex-1 space-y-8 overflow-y-auto pt-block pr-1">

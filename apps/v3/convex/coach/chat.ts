@@ -12,14 +12,12 @@ import {
   COACH_TURN_RECOVER_MS,
   COACH_TURN_STALE_MS,
 } from "@/lib/ai/limits";
-import { SUMMARY_FALLBACK_ASK } from "@/lib/ai/coachSideCalls";
 import { closeDayInput, setTargetsInput } from "@/lib/ai/coachToolSpecs";
 import type { CoachLiveView } from "@/lib/coachLive";
 import type { CoachApprovalView, CoachTurnView } from "@/lib/coachTurnView";
 import { CLOSE_DAY_TOOL, SET_TARGETS_TOOL } from "@/lib/constants";
-import { daysSinceMonday } from "@/lib/dates";
 import { UNDO_FAILURES, UNDONE_NOTE } from "@/lib/undoText";
-import { components, internal } from "../_generated/api";
+import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { internalSystemMutation, userMutation, userQuery } from "../functions";
@@ -110,7 +108,6 @@ export const status = userQuery({
   handler: async (ctx) => {
     const profile = await getProfile(ctx, ctx.user._id);
     return {
-      weekDays: daysSinceMonday(coachToday(profile)) + 1,
       diningMode: profile?.diningMode ?? null,
     };
   },
@@ -232,10 +229,9 @@ export const approval = userQuery({
 export const send = userMutation({
   args: {
     question: v.optional(v.string()),
-    summary: v.optional(v.boolean()),
     analyticsConsent: v.boolean(),
   },
-  handler: async (ctx, { question, summary, analyticsConsent }) => {
+  handler: async (ctx, { question, analyticsConsent }) => {
     const userId = ctx.user._id;
     const asked = question?.trim() ?? "";
     if (asked.length > QUESTION_MAX_CHARS) {
@@ -253,28 +249,12 @@ export const send = userMutation({
       });
     }
     const threadId = await ensureThreadId(ctx, userId);
-    if (summary && !limited) {
-      const turnId = await insertTurn(ctx, userId, threadId, {
-        summary: true,
-        analyticsConsent,
-      });
-      await ctx.scheduler.runAfter(0, internal.coach.respond.askSummary, {
-        turnId,
-        userId,
-      });
-      return { turnId };
-    }
     const turnId = await insertTurn(ctx, userId, threadId, {
-      summary: summary === true || undefined,
-      hiddenPrompt: !summary && !asked ? true : undefined,
+      hiddenPrompt: !asked ? true : undefined,
       limited: limited || undefined,
       analyticsConsent,
     });
-    await promptTurn(
-      ctx,
-      turnId,
-      summary ? SUMMARY_FALLBACK_ASK : asked || askOf(),
-    );
+    await promptTurn(ctx, turnId, asked || askOf());
     return { turnId };
   },
 });

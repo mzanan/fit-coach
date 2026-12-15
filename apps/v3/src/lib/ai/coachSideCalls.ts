@@ -1,4 +1,3 @@
-import { COACH_SUMMARY_QUESTION_TIMEOUT_MS } from "@/lib/ai/limits";
 import type { CallTelemetry } from "@/lib/ai/modelCalls";
 import { chatJson, chatText } from "@/lib/ai/modelCalls";
 import type { ModelRef } from "@/lib/ai/models";
@@ -11,35 +10,6 @@ import {
   REPLY_LANGUAGE_TIMEOUT_MS,
 } from "@/lib/replyLanguage";
 import { normalizeSearch } from "@/lib/search";
-
-export const SUMMARY_FALLBACK_ASK =
-  "Give me my weekly progress summary: the week so far and overall progress since I started.";
-
-const SUMMARY_QUESTION_SYSTEM = `You write one short chat message on behalf of a fitness app user who just tapped their "weekly summary" button. The message asks their coach for the weekly progress summary: how the week is going so far, and overall progress since they started. Write it in the first person, in the language named below. Output only the message, nothing else.`;
-
-export async function summaryQuestion(
-  ref: ModelRef,
-  chatLanguage: string | null | undefined,
-  telemetry?: CallTelemetry,
-): Promise<string> {
-  const language = chatLanguage?.trim();
-  if (!language) return SUMMARY_FALLBACK_ASK;
-  try {
-    const text = await chatText(
-      ref,
-      [
-        { role: "system", content: SUMMARY_QUESTION_SYSTEM },
-        { role: "user", content: `The user's language: ${language}.` },
-      ],
-      150,
-      AbortSignal.timeout(COACH_SUMMARY_QUESTION_TIMEOUT_MS),
-      telemetry,
-    );
-    return text.trim() || SUMMARY_FALLBACK_ASK;
-  } catch {
-    return SUMMARY_FALLBACK_ASK;
-  }
-}
 
 export async function detectReplyLanguage(
   ref: ModelRef,

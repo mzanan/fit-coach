@@ -88,7 +88,6 @@ export async function turnLimitReached(
 }
 
 export interface TurnFlags {
-  summary?: boolean;
   hiddenPrompt?: boolean;
   limited?: boolean;
   analyticsConsent: boolean;

@@ -6,7 +6,6 @@ export const TURN_LIMIT_TEXT = `You've reached the limit of ${COACH_MAX_TURNS_PE
 export const COACH_TURN_STALE_MS = 15 * 60 * 1000;
 export const COACH_TURN_RECOVER_MS = 60 * 1000;
 export const COACH_RECOVER_BATCH = 50;
-export const COACH_SUMMARY_QUESTION_TIMEOUT_MS = 15 * 1000;
 export const VALKEY_QUEUE_GRACE_MS = 45 * 1000;
 export const VALKEY_HEARTBEAT_DEAD_MS = 2 * 60 * 1000;
 export const VALKEY_RECLAIM_IDLE_MS = 20 * 1000;

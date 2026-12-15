@@ -29,7 +29,6 @@ vi.mock("@/lib/ai/coachSideCalls", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/coachSideCalls")>()),
   detectReplyLanguage: vi.fn(async () => null),
   offCatalogWarning: vi.fn(async () => ""),
-  summaryQuestion: vi.fn(async () => "Summarize my week."),
 }));
 
 vi.mock("@/lib/ai/models", async (importOriginal) => {
@@ -293,19 +292,6 @@ describe("coach chat on Convex", () => {
     expect(turns.map((turn) => turn.outcome)).toEqual(["answered", "replaced"]);
   });
 
-  it("asks the summary question as the turn's prompt", async () => {
-    const h = await setup();
-    queue(answer("Your week was steady."));
-    await h.asA.mutation(api.coach.chat.send, {
-      summary: true,
-      analyticsConsent: false,
-    });
-    await drain(h);
-    expect(await texts(h)).toEqual([
-      ["user", "Summarize my week."],
-      ["assistant", "Your week was steady."],
-    ]);
-  });
 
   it("hides the prompt of an empty question", async () => {
     const h = await setup();
@@ -326,19 +312,6 @@ describe("coach chat on Convex", () => {
     expect(await h.asA.query(api.coach.chat.thread, {})).toBe(null);
     const rows = await h.t.run((ctx) => ctx.db.query("coachTurns").collect());
     expect(rows).toEqual([]);
-  });
-  it("never generates a summary stopped before it starts", async () => {
-    const h = await setup();
-    queue(answer("Your week was steady."));
-    await h.asA.mutation(api.coach.chat.send, {
-      summary: true,
-      analyticsConsent: false,
-    });
-    await h.asA.mutation(api.coach.chat.stop, {});
-    await drain(h);
-    const turns = await h.t.run((ctx) => ctx.db.query("coachTurns").collect());
-    expect(turns.map((turn) => turn.outcome)).toEqual(["stopped"]);
-    expect(turns[0].runId).toBeUndefined();
   });
 
   it("closes a stuck turn that has no generation", async () => {
