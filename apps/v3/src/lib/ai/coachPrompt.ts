@@ -50,21 +50,28 @@ const DINING_RULES: Record<string, string> = {
 
 export function profileFacts(profile: CoachProfileText, today: string): string {
   const year = Number(today.slice(0, 4));
-  const known = [
-    profile.sex ? `sex ${profile.sex}` : null,
-    profile.birth_year
-      ? `born in ${profile.birth_year} (about ${year - profile.birth_year} years old)`
-      : null,
-    profile.height_cm ? `height ${profile.height_cm} cm` : null,
-  ].filter((fact): fact is string => fact !== null);
-  const missing = [
-    profile.sex ? null : "sex",
-    profile.birth_year ? null : "age",
-    profile.height_cm ? null : "height",
-    profile.timezone
-      ? null
-      : "timezone (get_current_time reports UTC until it is set)",
-  ].filter((fact): fact is string => fact !== null);
+  const facts = [
+    { set: Boolean(profile.sex), known: `sex ${profile.sex}`, missing: "sex" },
+    {
+      set: Boolean(profile.birth_year),
+      known: `born in ${profile.birth_year} (about ${year - (profile.birth_year ?? year)} years old)`,
+      missing: "age",
+    },
+    {
+      set: Boolean(profile.height_cm),
+      known: `height ${profile.height_cm} cm`,
+      missing: "height",
+    },
+    {
+      set: Boolean(profile.timezone),
+      known: null,
+      missing: "timezone (get_current_time reports UTC until it is set)",
+    },
+  ];
+  const known = facts.flatMap((fact) =>
+    fact.set && fact.known ? [fact.known] : [],
+  );
+  const missing = facts.flatMap((fact) => (fact.set ? [] : [fact.missing]));
   const knownLine = known.length
     ? `The user's profile settings say: ${known.join(", ")}.`
     : "The user has not filled in their profile settings.";

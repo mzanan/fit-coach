@@ -21,6 +21,7 @@ import { ListGroup, ListRow } from "@/components/ui/ListRow";
 import { Page } from "@/components/ui/Page";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Surface } from "@/components/ui/Surface";
+import { profileTimezone } from "@/lib/dates";
 import { timezoneCity } from "@/lib/timezoneCity";
 
 export function SettingsView({ email }: { email: string }) {
@@ -44,7 +45,7 @@ export function SettingsView({ email }: { email: string }) {
 
   const { view, latestScan } = data;
   const { profile, targets } = view;
-  const timezone = profile?.timezone ?? "UTC";
+  const timezone = profileTimezone(profile?.timezone);
 
   return (
     <Page title="Settings" description={email}>

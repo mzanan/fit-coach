@@ -39,13 +39,16 @@ export function deviceTimezone(): string | undefined {
   );
 }
 
+export function profileTimezone(saved?: string | null): string {
+  return saved && isValidTimezone(saved) ? saved : TIMEZONE_DEFAULT;
+}
+
 export function dayConfig(profile?: {
   timezone?: string | null;
   day_cutoff_hour?: number | null;
 }): DayConfig {
-  const saved = profile?.timezone;
   return {
-    timezone: saved && isValidTimezone(saved) ? saved : TIMEZONE_DEFAULT,
+    timezone: profileTimezone(profile?.timezone),
     cutoffHour: profile?.day_cutoff_hour ?? DAY_CUTOFF_DEFAULT,
   };
 }

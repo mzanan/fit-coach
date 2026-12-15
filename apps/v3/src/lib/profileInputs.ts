@@ -54,3 +54,21 @@ export const profileSettingsInput = z.object({
 export const currentLocationInput = z.object({
   location: z.string().trim().min(1).max(LOCATION_MAX).nullable(),
 });
+
+export interface ProfileFormValues {
+  sex: string;
+  birthYear: string;
+  height: string;
+  timezone: string;
+  cutoff: string;
+}
+
+export function profileSettingsArgs(values: ProfileFormValues) {
+  return {
+    sex: values.sex === "female" || values.sex === "male" ? values.sex : null,
+    birthYear: values.birthYear === "" ? null : Number(values.birthYear),
+    heightCm: values.height === "" ? null : Number(values.height),
+    timezone: values.timezone.trim() || null,
+    dayCutoffHour: Number(values.cutoff),
+  };
+}

@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Page } from "@/components/ui/Page";
 import { Stat } from "@/components/ui/Stat";
 import { Surface } from "@/components/ui/Surface";
+import { profileTimezone } from "@/lib/dates";
 
 export function BodyView() {
   const body = useBody();
@@ -61,7 +62,7 @@ export function BodyView() {
 
   const takenAt = formatInTimeZone(
     latest.takenAt,
-    view.profile?.timezone ?? "UTC",
+    profileTimezone(view.profile?.timezone),
     "d MMM yyyy",
   );
 

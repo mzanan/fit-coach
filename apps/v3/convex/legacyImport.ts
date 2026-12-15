@@ -256,30 +256,30 @@ function oversizeText(label: string, text: string, maxBytes: number) {
 
 interface Resolver {
   catalogItem(legacyId: string): Promise<Id<"catalogItems"> | undefined>;
-  seededItem(name: string): Promise<StoredRow | null>;
+  existingItem(name: string): Promise<StoredRow | null>;
   exercise(externalId: string): Promise<Id<"exerciseCatalog"> | undefined>;
 }
 
 function resolverFor(ctx: MutationCtx, userId: Id<"users">): Resolver {
   const items = new Map<string, Id<"catalogItems"> | undefined>();
   const exercises = new Map<string, Id<"exerciseCatalog"> | undefined>();
-  let seeded: Map<string, StoredRow[]> | null = null;
+  let byName: Map<string, StoredRow[]> | null = null;
   return {
-    async seededItem(name) {
-      if (!seeded) {
+    async existingItem(name) {
+      if (!byName) {
         const rows = await ctx.db
           .query("catalogItems")
           .withIndex("by_user_archived", (q) => q.eq("userId", userId))
           .collect();
-        seeded = new Map();
+        byName = new Map();
         for (const row of rows) {
           if (row.legacyId !== undefined || row.deletedAt !== undefined)
             continue;
           const key = normalizeSearch(row.name);
-          seeded.set(key, [...(seeded.get(key) ?? []), row as StoredRow]);
+          byName.set(key, [...(byName.get(key) ?? []), row as StoredRow]);
         }
       }
-      return seeded.get(normalizeSearch(name))?.shift() ?? null;
+      return byName.get(normalizeSearch(name))?.shift() ?? null;
     },
     async catalogItem(legacyId) {
       if (!items.has(legacyId)) {
@@ -447,7 +447,7 @@ export const upsertProfile = upsertMutation(rowValidators.profiles, {
 export const upsertCatalogItems = upsertMutation(
   rowValidators.catalogItems,
   legacySpec("catalogItems", {
-    adopt: (row, resolve) => resolve.seededItem(row.name),
+    adopt: (row, resolve) => resolve.existingItem(row.name),
   }),
 );
 

@@ -3,9 +3,10 @@ import type { MemoryCommandInput } from "@/lib/history/memorySchemas";
 import { memoryCities } from "@/lib/memory/memoryIndex";
 import { TOOL_FAILURE } from "@/lib/ai/toolOutputCap";
 import { convexErrorMessage } from "@/lib/convexErrorText";
+import { isRecord } from "@/lib/isRecord";
 import type { Targets } from "@/lib/targets";
 import { canonicalCity, locationSlug, ruleKey } from "@/lib/userMemory";
-import { isRecord, resolveWriteDay, splitWriteDay } from "@/lib/writeDay";
+import { resolveWriteDay, splitWriteDay } from "@/lib/writeDay";
 import {
   CLOSED_DAY_NOTE,
   measurementJump,
