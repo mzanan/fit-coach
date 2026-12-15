@@ -260,7 +260,10 @@ export const isolationCases: IsolationCases = {
       allowWrite: true,
     };
     await expect(
-      h.asB.mutation(api.coach.workerTurn.write, { workerKey: "guess", ...call }),
+      h.asB.mutation(api.coach.workerTurn.write, {
+        workerKey: "guess",
+        ...call,
+      }),
     ).rejects.toThrow(WORKER_UNAUTHORIZED);
     await h.t.mutation(api.coach.workerTurn.write, {
       workerKey: WORKER_TEST_KEY,

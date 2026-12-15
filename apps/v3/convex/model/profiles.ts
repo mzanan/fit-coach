@@ -1,19 +1,11 @@
-import type { WithoutSystemFields } from "convex/server";
 import { ConvexError } from "convex/values";
+import { DAY_CUTOFF_DEFAULT } from "@/lib/constants";
 import { dayConfig, todayLogicalDay, type DayConfig } from "@/lib/dates";
-import { SEED_CATALOG } from "@/lib/seedData";
 import type { Targets } from "@/lib/targets";
 import { resolveWriteDay } from "@/lib/writeDay";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { firstLive } from "./tombstones";
-import { withKeys } from "./embeddedKeys";
-
-export const PROFILE_DEFAULTS = {
-  sex: "male",
-  timezone: "Asia/Ho_Chi_Minh",
-  dayCutoffHour: 4,
-} as const;
 
 export async function getProfile(
   ctx: QueryCtx,
@@ -77,57 +69,33 @@ export function targetsFromProfile(profile: Doc<"profiles">): Targets | null {
   return complete ? (targets as Targets) : null;
 }
 
-function seedItems(
-  userId: Id<"users">,
-  now: number,
-): WithoutSystemFields<Doc<"catalogItems">>[] {
-  return SEED_CATALOG.map((item) => ({
-    userId,
-    createdAt: now,
-    updatedAt: now,
-    name: item.name,
-    place: item.place,
-    proteinG: item.protein_g,
-    fatG: item.fat_g,
-    carbsG: item.carbs_g,
-    alcoholG: 0,
-    fatQuality: item.fat_quality,
-    notes: item.notes,
-    isComposable: item.is_composable,
-    archived: false,
-    delivery: false,
-    dinnerOnly: false,
-    components: withKeys(item.components ?? []).map(
-      ({ value: component, key }, sort) => ({
-        key,
-        name: component.name,
-        groupName: component.group_name,
-        proteinG: component.protein_g,
-        fatG: component.fat_g,
-        carbsG: component.carbs_g,
-        alcoholG: 0,
-        fatQuality: component.fat_quality,
-        sort,
-      }),
-    ),
-    timesLogged: 0,
-  }));
-}
-
-export async function seedNewUser(
+export async function createProfile(
   ctx: MutationCtx,
   userId: Id<"users">,
+  timezone: string | undefined,
 ): Promise<void> {
   if (await getProfile(ctx, userId)) return;
   const now = Date.now();
-  for (const item of seedItems(userId, now)) {
-    await ctx.db.insert("catalogItems", item);
-  }
   await ctx.db.insert("profiles", {
     userId,
-    ...PROFILE_DEFAULTS,
-    seededAt: now,
+    timezone,
+    dayCutoffHour: DAY_CUTOFF_DEFAULT,
     createdAt: now,
     updatedAt: now,
   });
+}
+
+export async function fillMissingTimezone(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  timezone: string | undefined,
+): Promise<void> {
+  if (!timezone) return;
+  const profile = await getProfile(ctx, userId);
+  if (profile && !profile.timezone) {
+    await ctx.db.patch("profiles", profile._id, {
+      timezone,
+      updatedAt: Date.now(),
+    });
+  }
 }

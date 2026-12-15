@@ -36,9 +36,12 @@ export const userMutation = customMutation(
 );
 
 export const signInMutation = customMutation(rawMutation, {
-  args: { analyticsConsent: v.boolean() },
-  input: async (ctx, { analyticsConsent }) => ({
-    ctx: withHistory(ctx, await upsertCurrentUser(ctx, { analyticsConsent })),
+  args: { analyticsConsent: v.boolean(), timezone: v.optional(v.string()) },
+  input: async (ctx, { analyticsConsent, timezone }) => ({
+    ctx: withHistory(
+      ctx,
+      await upsertCurrentUser(ctx, { analyticsConsent, timezone }),
+    ),
     args: {},
   }),
 });

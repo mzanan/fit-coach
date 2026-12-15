@@ -4,7 +4,6 @@ import {
   dayConfig,
   daysSinceMonday,
   formatDayLabel,
-  isGymWeekday,
   logicalDayOf,
   shiftDay,
   shortDay,
@@ -13,20 +12,22 @@ import {
 describe("dayConfig", () => {
   it("returns defaults when profile is undefined", () => {
     expect(dayConfig(undefined)).toEqual({
-      timezone: "Asia/Ho_Chi_Minh",
+      timezone: "UTC",
       cutoffHour: 4,
     });
   });
 
   it("returns defaults when profile fields are null", () => {
     expect(dayConfig({ timezone: null, day_cutoff_hour: null })).toEqual({
-      timezone: "Asia/Ho_Chi_Minh",
+      timezone: "UTC",
       cutoffHour: 4,
     });
   });
 
   it("overrides defaults with real values", () => {
-    expect(dayConfig({ timezone: "America/New_York", day_cutoff_hour: 2 })).toEqual({
+    expect(
+      dayConfig({ timezone: "America/New_York", day_cutoff_hour: 2 }),
+    ).toEqual({
       timezone: "America/New_York",
       cutoffHour: 2,
     });
@@ -54,21 +55,6 @@ describe("shiftDay", () => {
 
   it("subtracts a day across a year boundary", () => {
     expect(shiftDay("2026-01-01", -1)).toBe("2025-12-31");
-  });
-});
-
-describe("isGymWeekday", () => {
-  it("is true for Monday, Tuesday, Thursday, Friday", () => {
-    expect(isGymWeekday("2026-08-17")).toBe(true);
-    expect(isGymWeekday("2026-08-18")).toBe(true);
-    expect(isGymWeekday("2026-08-20")).toBe(true);
-    expect(isGymWeekday("2026-08-21")).toBe(true);
-  });
-
-  it("is false for Wednesday, Saturday, Sunday", () => {
-    expect(isGymWeekday("2026-08-19")).toBe(false);
-    expect(isGymWeekday("2026-08-22")).toBe(false);
-    expect(isGymWeekday("2026-08-23")).toBe(false);
   });
 });
 

@@ -22,6 +22,61 @@ export async function createItem(
   });
 }
 
+const BOWL_COMPONENTS = [
+  { name: "Chicken", groupName: "protein", proteinG: 40, fatG: 5, carbsG: 0 },
+  { name: "Rice", groupName: "carb", proteinG: 4, fatG: 1, carbsG: 45 },
+  {
+    name: "Lime",
+    groupName: "sauce",
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 1,
+    fatQuality: "clean",
+  },
+  {
+    name: "Pesto",
+    groupName: "sauce",
+    proteinG: 1,
+    fatG: 17,
+    carbsG: 1,
+    fatQuality: "oily",
+  },
+];
+
+export async function createComposableBowl(
+  h: Pick<Harness, "t" | "userAId" | "asA">,
+) {
+  const now = Date.now();
+  await h.t.run(async (ctx) => {
+    await ctx.db.insert("catalogItems", {
+      userId: h.userAId,
+      name: "Build Bowl",
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      alcoholG: 0,
+      isComposable: true,
+      archived: false,
+      delivery: false,
+      dinnerOnly: false,
+      components: BOWL_COMPONENTS.map((component, sort) => ({
+        ...component,
+        key: `bowl-${sort}`,
+        alcoholG: 0,
+        sort,
+      })),
+      timesLogged: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+  const bowl = (await h.asA.query(api.catalog.list, {})).find(
+    (item) => item.isComposable,
+  );
+  if (!bowl) throw new Error("composable bowl was not stored");
+  return bowl;
+}
+
 export async function itemOf(t: Harness["t"], id: Id<"catalogItems">) {
   return await t.run(async (ctx) => await ctx.db.get("catalogItems", id));
 }
