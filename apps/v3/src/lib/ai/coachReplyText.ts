@@ -1,5 +1,6 @@
 import { PROVIDER_LABEL, type AiProvider } from "@/lib/ai/options";
 import { userFacingSnapshotLine } from "@/lib/ai/snapshotText";
+import { isRecord } from "@/lib/isRecord";
 import type { ResolveFailure } from "@/types/catalogMeal";
 
 export function deterministicSnapshotReply(lines: string[]): string {
@@ -31,9 +32,7 @@ interface ErrorParts {
 
 function errorParts(error: unknown): ErrorParts {
   const source = (error as { lastError?: unknown } | null)?.lastError ?? error;
-  const record = (
-    typeof source === "object" && source !== null ? source : {}
-  ) as {
+  const record = (isRecord(source) ? source : {}) as {
     statusCode?: unknown;
     code?: unknown;
     name?: unknown;

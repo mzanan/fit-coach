@@ -1,3 +1,4 @@
+import { isRecord } from "@/lib/isRecord";
 import { calendarDay } from "@/lib/validation";
 
 export type WriteDay = { ok: true; day: string } | { ok: false; error: string };
@@ -20,10 +21,6 @@ export function resolveWriteDay(requested: unknown, today: string): WriteDay {
     };
   }
   return { ok: true, day: requested };
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function writeDayAccepted(input: unknown, today: string): boolean {

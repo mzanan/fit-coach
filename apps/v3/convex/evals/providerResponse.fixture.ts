@@ -1,3 +1,5 @@
+import { isRecord } from "@/lib/isRecord";
+
 export type FetchKind = "main" | "side" | "other";
 
 export interface TokenUsage {
@@ -21,10 +23,6 @@ export const NO_TOKENS: TokenUsage = {
   reasoning: 0,
 };
 
-function isObject(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -40,7 +38,7 @@ export function requestKind(
   if ((method ?? "GET").toUpperCase() !== "POST") return "other";
   if (typeof body !== "string") return "other";
   const parsed = parseJson(body);
-  if (!isObject(parsed)) return "other";
+  if (!isRecord(parsed)) return "other";
   return Array.isArray(parsed.tools) && parsed.tools.length > 0
     ? "main"
     : "side";
@@ -48,14 +46,14 @@ export function requestKind(
 
 export function responsePayloads(text: string): Json[] {
   const whole = parseJson(text);
-  if (Array.isArray(whole)) return whole.filter(isObject);
-  if (isObject(whole)) return [whole];
+  if (Array.isArray(whole)) return whole.filter(isRecord);
+  if (isRecord(whole)) return [whole];
   return text
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.startsWith("data:"))
     .map((line) => parseJson(line.slice("data:".length).trim()))
-    .filter(isObject);
+    .filter(isRecord);
 }
 
 function num(value: unknown): number {
@@ -64,7 +62,7 @@ function num(value: unknown): number {
 
 function geminiUsage(payload: Json): TokenUsage | null {
   const meta = payload.usageMetadata;
-  if (!isObject(meta)) return null;
+  if (!isRecord(meta)) return null;
   const reasoning = num(meta.thoughtsTokenCount);
   return {
     input: num(meta.promptTokenCount),
@@ -78,10 +76,10 @@ function openAiUsage(usage: Json): TokenUsage | null {
   if (!("prompt_tokens" in usage) && !("completion_tokens" in usage)) {
     return null;
   }
-  const promptDetails = isObject(usage.prompt_tokens_details)
+  const promptDetails = isRecord(usage.prompt_tokens_details)
     ? usage.prompt_tokens_details
     : {};
-  const completionDetails = isObject(usage.completion_tokens_details)
+  const completionDetails = isRecord(usage.completion_tokens_details)
     ? usage.completion_tokens_details
     : {};
   return {
@@ -107,23 +105,26 @@ function anthropicUsage(usage: Json): TokenUsage | null {
 function camelUsage(usage: Json): TokenUsage | null {
   if (!("inputTokens" in usage) && !("outputTokens" in usage)) return null;
   const field = (value: unknown) =>
-    isObject(value) ? num(value.total) : num(value);
+    isRecord(value) ? num(value.total) : num(value);
   const input = usage.inputTokens;
   return {
     input: field(input),
     output: field(usage.outputTokens),
-    cached: isObject(input)
+    cached: isRecord(input)
       ? num(input.cacheRead)
       : num(usage.cachedInputTokens),
-    reasoning: isObject(usage.outputTokens)
+    reasoning: isRecord(usage.outputTokens)
       ? num(usage.outputTokens.reasoning)
       : num(usage.reasoningTokens),
   };
 }
 
 function usageObjects(payload: Json): Json[] {
-  const nested = [payload.usage, isObject(payload.message) ? payload.message.usage : undefined];
-  return nested.filter(isObject);
+  const nested = [
+    payload.usage,
+    isRecord(payload.message) ? payload.message.usage : undefined,
+  ];
+  return nested.filter(isRecord);
 }
 
 function payloadUsage(payload: Json): TokenUsage | null {
@@ -151,8 +152,8 @@ function text(value: unknown): string | null {
 }
 
 function payloadModel(payload: Json): string | null {
-  const message = isObject(payload.message) ? payload.message : {};
-  const response = isObject(payload.response) ? payload.response : {};
+  const message = isRecord(payload.message) ? payload.message : {};
+  const response = isRecord(payload.response) ? payload.response : {};
   return (
     text(payload.modelVersion) ??
     text(payload.model) ??

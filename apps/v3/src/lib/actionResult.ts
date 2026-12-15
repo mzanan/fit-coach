@@ -1,3 +1,5 @@
+import { isRecord } from "@/lib/isRecord";
+
 export interface ActionFailure {
   ok: false;
   error: string;
@@ -9,10 +11,7 @@ export function fail(error: string): ActionFailure {
 
 export function isActionFailure(value: unknown): value is ActionFailure {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { ok?: unknown }).ok === false &&
-    typeof (value as { error?: unknown }).error === "string"
+    isRecord(value) && value.ok === false && typeof value.error === "string"
   );
 }
 
