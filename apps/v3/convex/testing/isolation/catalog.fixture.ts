@@ -12,10 +12,6 @@ const component = {
   carbs_g: 1,
 };
 
-async function bowlOfA(h: Parameters<IsolationCases[string]>[0]) {
-  return await createComposableBowl(h);
-}
-
 export const isolationCases: IsolationCases = {
   "catalog:list": async (h) => {
     await createItem(h.asA, { name: "A Secret Bowl" });
@@ -98,7 +94,7 @@ export const isolationCases: IsolationCases = {
     expect((await itemOf(h.t, id))?.deletedAt).toBeUndefined();
   },
   "catalog:addComponent": async (h) => {
-    const bowl = await bowlOfA(h);
+    const bowl = await createComposableBowl(h);
     await expect(
       h.asB.mutation(api.catalog.addComponent, {
         itemId: bowl._id,
@@ -107,7 +103,7 @@ export const isolationCases: IsolationCases = {
     ).rejects.toThrow(/Not found/);
   },
   "catalog:updateComponent": async (h) => {
-    const bowl = await bowlOfA(h);
+    const bowl = await createComposableBowl(h);
     await expect(
       h.asB.mutation(api.catalog.updateComponent, {
         itemId: bowl._id,
@@ -117,7 +113,7 @@ export const isolationCases: IsolationCases = {
     ).rejects.toThrow(/Not found/);
   },
   "catalog:removeComponent": async (h) => {
-    const bowl = await bowlOfA(h);
+    const bowl = await createComposableBowl(h);
     await expect(
       h.asB.mutation(api.catalog.removeComponent, {
         itemId: bowl._id,
