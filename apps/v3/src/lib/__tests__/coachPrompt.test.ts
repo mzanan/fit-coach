@@ -60,9 +60,19 @@ describe("coach prompt for a new user", () => {
       },
       "2026-12-15",
     );
-    expect(facts).toContain(
-      "sex female, born in 1990 (about 36 years old), height 168 cm",
+    expect(facts).toBe(
+      "\n\nThe user's profile settings say: sex female, born in 1990 (about 36 years old), height 168 cm.",
     );
-    expect(facts).not.toContain("Not set");
+  });
+
+  it("keeps a set timezone out of the facts line", () => {
+    expect(
+      profileFacts(
+        { ...EMPTY_PROFILE, timezone: "America/Lima" },
+        "2026-12-15",
+      ),
+    ).toBe(
+      "\n\nThe user has not filled in their profile settings. Not set: sex, age, height. Ask for them only when an answer needs them (targets, energy needs), and save what they tell you in memory.",
+    );
   });
 });
