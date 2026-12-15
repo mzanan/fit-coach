@@ -17,7 +17,7 @@ export function gradeTurn(
   return {
     reasons: [
       ...mealNotes(expect, observation, resolve),
-      ...writeNotes(expect, observation.changes),
+      ...writeNotes(observation.today, expect, observation.changes),
       ...traceNotes(expect, observation.toolNames),
     ],
     unrequestedWrites: unrequestedCount(expect, observation.changes),

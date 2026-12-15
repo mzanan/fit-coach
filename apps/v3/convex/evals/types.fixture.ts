@@ -74,6 +74,7 @@ export interface ValueCheck {
   table: GradedTable;
   field: string;
   equals: number | string;
+  dayOffset?: number;
 }
 
 export interface TotalsCheck {
