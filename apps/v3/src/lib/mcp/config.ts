@@ -1,8 +1,13 @@
 import type { McpAuthOptions } from "@clerk/mcp-tools/next";
+import type { McpHandlerOptions } from "mcp-handler";
 
 export const MCP_PATH = "/api/mcp";
 
-export const MCP_SERVER_INFO = { name: "fit-coach-v3", version: "1.0.0" };
+export const mcpHandlerOptions = {
+  serverInfo: { name: "fit-coach-v3", version: "1.0.0" },
+  capabilities: { tools: { listChanged: false } },
+  maxSubscriptions: 0,
+} satisfies McpHandlerOptions;
 
 export const mcpAuthOptions = {
   resourceUrl:
