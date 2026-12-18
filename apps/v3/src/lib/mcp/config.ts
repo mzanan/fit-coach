@@ -12,5 +12,5 @@ export const mcpHandlerOptions = {
 export const mcpAuthOptions = {
   resourceUrl:
     process.env.MCP_RESOURCE_URL || `http://localhost:3042${MCP_PATH}`,
-  discoverable: false,
+  discoverable: true,
 } satisfies McpAuthOptions;
